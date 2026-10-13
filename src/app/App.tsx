@@ -3278,7 +3278,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
       name: "Pricing & Margin",
       icon: <BarChart2 size={15} />,
       title: "Model Margin Strategies & Business Cases",
-      tagline: "Run multi-variable sensitivity analyses and margin markups.",
+      tagline: "Run multi-variable sensitivity analysis and margin markups.",
       description: "Pricing analysts and executives manage client markups, select which BOM elements to expose, and evaluate NPV across different scenarios.",
       bullets: [
         "Manage markup strategies at the individual BOM element or overall quote level",
@@ -3945,7 +3945,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                     <Activity size={16} />
                   </div>
                   <h4 className="font-bold text-sm mb-2 text-slate-950" style={{ fontFamily: "'Poppins', sans-serif" }}>What-If Risk Simulations</h4>
-                  <p className="text-xs leading-relaxed text-slate-500">Create multiple versions of quotes to run profit, currency, and resource capacity what-if analyses before submitting bids.</p>
+                  <p className="text-xs leading-relaxed text-slate-500">Create multiple versions of quotes to run profit, currency, and resource capacity what-if analysis before submitting bids.</p>
                 </div>
 
                 <div>
