@@ -6376,8 +6376,8 @@ function AboutPage({ setPage }: { setPage: (p: Page) => void }) {
       role: "Senior Director Customer Success",
       linkedin: "https://www.linkedin.com/in/megan-m-108270b0/",
       img: teamMeganSrc,
-      // Zoom in — bring head/shoulders into parity with others
-      imgStyle: { transform: "scale(1.28)", transformOrigin: "50% 35%" } as React.CSSProperties,
+      // Anchor to bottom and zoom in so top of head aligns with the other cards
+      imgStyle: { transform: "scale(1.25)", transformOrigin: "50% 100%" } as React.CSSProperties,
     },
   ];
 
