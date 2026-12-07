@@ -6362,8 +6362,7 @@ function AboutPage({ setPage }: { setPage: (p: Page) => void }) {
       role: "Founder & President of Customer Success",
       linkedin: "https://www.linkedin.com/in/kenneth-bassey-130393/",
       img: teamKennethSrc,
-      // Zoom out — head is too large relative to others
-      imgStyle: { transform: "scale(0.84)", transformOrigin: "50% 20%" } as React.CSSProperties,
+      imgStyle: {} as React.CSSProperties,
     },
     {
       name: "Ami Trivedi",
