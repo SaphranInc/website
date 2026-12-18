@@ -354,6 +354,17 @@ export const CONTACT_FAQS: FaqEntry[] = [
 const SOFTWARE_APPLICATIONS: Partial<
   Record<Page, { name: string; description: string; featureList?: string[] }>
 > = {
+  home: {
+    name: "Saphran",
+    description: PAGE_META.home.description,
+    featureList: [
+      "PartBase active commercial and BOM cost management",
+      "QuoteBase RFQ costing and bidding workflows",
+      "IntelligenceBase commercial analytics and margin walks",
+      "SaphranAI predictive forecasting and bias detection",
+      "ScenarioPro what-if cost and margin simulation",
+    ],
+  },
   capabilities: {
     name: "Saphran Platform",
     description:

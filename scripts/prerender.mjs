@@ -244,6 +244,67 @@ function injectPageHtml(template, { appHtml, meta, structuredData, initialBlogDa
   return html;
 }
 
+function decodeEntities(str) {
+  return String(str)
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#039;|&#8217;|&#8216;/g, "'")
+    .replace(/&#8220;|&#8221;/g, '"')
+    .replace(/&#8211;|&#8212;/g, "–")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&middot;/g, "·");
+}
+
+function htmlToMarkdown(appHtml, meta) {
+  let body = String(appHtml || "");
+  // Remove site chrome header/footer and inline SVGs
+  body = body.replace(/<header\b[^>]*>[\s\S]*?<\/header>/gi, "");
+  body = body.replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, "");
+  body = body.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, "");
+  body = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  body = body.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
+
+  // Links -> Markdown links
+  body = body.replace(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, inner) => {
+    const label = decodeEntities(inner.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    if (!label) return "";
+    if (!href || href.startsWith("javascript:")) return label;
+    return `[${label}](${href})`;
+  });
+
+  // Headings, summaries, list items, breaks, paragraphs
+  body = body.replace(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi, (_, t) => `\n\n# ${t.replace(/<[^>]+>/g, " ").trim()}\n\n`);
+  body = body.replace(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi, (_, t) => `\n\n## ${t.replace(/<[^>]+>/g, " ").trim()}\n\n`);
+  body = body.replace(/<h3\b[^>]*>([\s\S]*?)<\/h3>/gi, (_, t) => `\n\n### ${t.replace(/<[^>]+>/g, " ").trim()}\n\n`);
+  body = body.replace(/<h4\b[^>]*>([\s\S]*?)<\/h4>/gi, (_, t) => `\n\n#### ${t.replace(/<[^>]+>/g, " ").trim()}\n\n`);
+  body = body.replace(/<summary\b[^>]*>([\s\S]*?)<\/summary>/gi, (_, t) => `\n\n### ${t.replace(/<[^>]+>/g, " ").trim()}\n\n`);
+  body = body.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (_, t) => `\n- ${t.replace(/<[^>]+>/g, " ").trim()}`);
+  body = body.replace(/<br\s*\/?>/gi, "\n");
+  body = body.replace(/<\/(p|div|section|article|tr|blockquote|details)>/gi, "\n\n");
+  body = body.replace(/<[^>]+>/g, " ");
+
+  body = decodeEntities(body)
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  const headerLines = [
+    `# ${meta.title}`,
+    "",
+    `> ${meta.description}`,
+    "",
+    `Canonical: ${meta.url}`,
+    "",
+    "---",
+    "",
+  ];
+  return `${headerLines.join("\n")}${body}\n`;
+}
+
 function writeRouteHtml(routePath, html) {
   const clean = routePath.replace(/^\/+|\/+$/g, "");
   const outFile = clean
@@ -251,6 +312,15 @@ function writeRouteHtml(routePath, html) {
     : path.join(distDir, "index.html");
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, html, "utf8");
+}
+
+function writeRouteMarkdown(routePath, markdown) {
+  const clean = routePath.replace(/^\/+|\/+$/g, "");
+  const outFile = clean
+    ? path.join(distDir, clean, "index.md")
+    : path.join(distDir, "index.md");
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  fs.writeFileSync(outFile, markdown, "utf8");
 }
 
 function formatDateYMD(dateStr) {
@@ -324,6 +394,7 @@ async function main() {
       initialBlogData,
     });
     writeRouteHtml(routePath, fullHtml);
+    writeRouteMarkdown(routePath, htmlToMarkdown(appHtml, meta));
 
     if (page !== "privacypolicy" && page !== "termsofuse") {
       sitemapEntries.push({
@@ -357,6 +428,7 @@ async function main() {
       initialBlogData,
     });
     writeRouteHtml(routePath, fullHtml);
+    writeRouteMarkdown(routePath, htmlToMarkdown(appHtml, meta));
 
     sitemapEntries.push({
       loc: `${SITE_URL}${routePath}`,
