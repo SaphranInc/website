@@ -52,7 +52,7 @@ export const FeaturedHeroPost: React.FC<FeaturedHeroPostProps> = ({ post, onSele
               boxShadow: "0 24px 50px rgba(0, 0, 0, 0.16)",
             }}
           >
-            <h2
+            <h1
               className="text-3xl sm:text-4xl lg:text-[44px] font-normal text-[#213343] leading-[1.18] tracking-tight mb-8"
               style={{
                 fontFamily: "'Poppins', sans-serif",
