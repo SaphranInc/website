@@ -55,6 +55,7 @@ const GET_ALL_POSTS_FULL_QUERY = `
         title
         slug
         date
+        modified
         excerpt
         content
         author {
@@ -225,9 +226,13 @@ function injectPageHtml(template, { appHtml, meta, structuredData, initialBlogDa
     `<meta name="twitter:image" content="${escapeAttr(meta.image)}" />`
   );
 
+  const authorTag = meta.author
+    ? `      <meta name="author" content="${escapeAttr(meta.author)}" />\n`
+    : "";
   const jsonLdScript = serializeJsonLd(structuredData);
-  if (jsonLdScript) {
-    html = html.replace("</head>", `${jsonLdScript}\n    </head>`);
+  const headExtras = `${authorTag}${jsonLdScript ? `${jsonLdScript}\n` : ""}`;
+  if (headExtras) {
+    html = html.replace("</head>", `${headExtras}    </head>`);
   }
 
   const dataScript = serializeDataScript(initialBlogData);
@@ -283,6 +288,7 @@ async function main() {
     getPageHref,
     getRouteMeta,
     getStructuredData,
+    sanitizePostContent,
     SITE_URL,
     MOCK_BLOG_POSTS,
   } = await import(entryServerPath);
@@ -293,7 +299,10 @@ async function main() {
   // Save clean SPA shell as 404.html for GitHub Pages dynamic fallback
   fs.writeFileSync(path.join(distDir, "404.html"), template, "utf8");
 
-  const posts = await fetchAllWordPressPosts(MOCK_BLOG_POSTS);
+  const rawPosts = await fetchAllWordPressPosts(MOCK_BLOG_POSTS);
+  const posts = rawPosts.map((p) =>
+    p?.content ? { ...p, content: sanitizePostContent(p.content) } : p
+  );
   const featuredPost =
     posts.find((p) => p.slug === PINNED_FEATURED_SLUG) ?? posts[0] ?? null;
 

@@ -422,16 +422,15 @@ function FaqItem({
   a: string;
   dark?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div
+    <details
+      className="group"
       style={{
         borderBottom: `1px solid ${dark ? "rgba(255,255,255,0.09)" : "rgba(26,26,26,0.10)"}`,
       }}
     >
-      <button
-        onClick={() => setOpen(!open)}
-        className="flex w-full items-start justify-between py-[18px] text-left gap-8"
+      <summary
+        className="flex w-full items-start justify-between py-[18px] text-left gap-8 cursor-pointer list-none [&::-webkit-details-marker]:hidden"
         style={{ color: dark ? "rgba(255,255,255,0.88)" : GRAPHITE }}
       >
         <span
@@ -440,14 +439,12 @@ function FaqItem({
         >
           {q}
         </span>
-        {open ? (
-          <ChevronUp size={13} className="shrink-0 mt-0.5 opacity-40" />
-        ) : (
-          <ChevronDown size={13} className="shrink-0 mt-0.5 opacity-40" />
-        )}
-      </button>
+        <ChevronDown
+          size={13}
+          className="shrink-0 mt-0.5 opacity-40 transition-transform duration-200 group-open:rotate-180"
+        />
+      </summary>
       <p
-        hidden={!open}
         className="pb-5 text-sm leading-relaxed"
         style={{
           color: dark ? "rgba(255,255,255,0.44)" : SLATE,
@@ -456,7 +453,7 @@ function FaqItem({
       >
         {a}
       </p>
-    </div>
+    </details>
   );
 }
 
@@ -6561,10 +6558,10 @@ function CaseStudiesPage({ setPage }: { setPage: (p: Page) => void }) {
           {/* Cumulative Financial Impact Banner */}
           <div className="bg-slate-900 text-white rounded-xl p-8 border border-slate-800 shadow-lg text-center max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="text-left">
-              <div className="text-xs font-mono uppercase tracking-widest text-emerald-400 font-bold mb-1">Total Potential Annual Impact</div>
+              <div className="text-xs font-mono uppercase tracking-widest text-emerald-400 font-bold mb-1">Representative Single-Deployment Baseline</div>
               <div className="text-3xl md:text-4xl font-extrabold text-white" style={{ fontFamily: "'Poppins', sans-serif" }}>~$5.3M – $6.1M / year</div>
               <p className="text-xs text-slate-400 mt-1 max-w-xl">
-                Cumulative estimated operational and margin improvements enabled through Saphran active forecasting across representative enterprise deployments.
+                Sum of the four single-plant benchmark levers above ($2.5M + $1.2M + $800K + $800K) for a mid-market deployment; global multi-plant enterprises scale significantly higher (such as the $46M+ annual value case study below).
               </p>
             </div>
             <PrimaryBtn {...navProps("contact", setPage)}>
@@ -6669,6 +6666,9 @@ function CaseStudiesPage({ setPage }: { setPage: (p: Page) => void }) {
                 <h3 className="text-lg font-bold text-white mb-4" style={{ fontFamily: "'Poppins', sans-serif" }}>
                   $46M+ Total Annual Value Delivered
                 </h3>
+                <p className="text-[11px] text-slate-300 font-sans leading-relaxed mb-4">
+                  Combined enterprise impact across 20+ countries from faster bid turnaround, emergency freight elimination, BOM cost governance, and margin protection.
+                </p>
                 <div className="space-y-4 font-mono">
                   <div className="border-b border-slate-800 pb-3">
                     <div className="text-2xl font-extrabold text-emerald-400">90%+</div>
@@ -6849,6 +6849,18 @@ export default function App({
     if (descEl) descEl.setAttribute("content", meta.description);
     const canonEl = document.querySelector('link[rel="canonical"]');
     if (canonEl) canonEl.setAttribute("href", meta.url);
+
+    let authorEl = document.querySelector('meta[name="author"]') as HTMLMetaElement | null;
+    if (meta.author) {
+      if (!authorEl) {
+        authorEl = document.createElement("meta");
+        authorEl.name = "author";
+        document.head.appendChild(authorEl);
+      }
+      authorEl.content = meta.author;
+    } else if (authorEl) {
+      authorEl.remove();
+    }
 
     const structuredData = getStructuredData(page, activeBlogPost, blogSlug);
     let ldEl = document.getElementById("saphran-structured-data") as HTMLScriptElement | null;

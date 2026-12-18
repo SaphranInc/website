@@ -1,7 +1,7 @@
 import React from "react";
 import { Calendar, User, ArrowRight } from "lucide-react";
 import { WPPost } from "../../../lib/wp-types";
-import { getPageHref } from "../../../lib/routes";
+import { getPageHref, formatAuthorName } from "../../../lib/routes";
 
 interface BlogCardProps {
   post: WPPost;
@@ -22,7 +22,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({ post, onSelect }) => {
   const wordCount = textContent.trim().split(/\s+/).length;
   const readTime = Math.max(1, Math.ceil(wordCount / 200));
 
-  const authorName = post.author?.node?.name || "Saphran Insights";
+  const authorName = formatAuthorName(post.author?.node?.name);
   const href = getPageHref("blog-post", post.slug);
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowLeft, Calendar, User, Clock, Share2, Check, Tag } from "lucide-react";
 import { WPPost } from "../../../lib/wp-types";
 import { getPostBySlug, isWPConfigured, MOCK_BLOG_POSTS } from "../../../lib/wp";
-import { getPageHref, Page } from "../../../lib/routes";
+import { getPageHref, formatAuthorName, Page } from "../../../lib/routes";
 import { BlogContentRenderer } from "./BlogContentRenderer";
 
 interface BlogPostTemplateProps {
@@ -133,6 +133,7 @@ export const BlogPostTemplate: React.FC<BlogPostTemplateProps> = ({
     timeZone: "UTC",
   });
 
+  const authorName = formatAuthorName(post.author?.node?.name);
   const textContent = (post.content || "").replace(/<[^>]+>/g, "");
   const wordCount = textContent.trim().split(/\s+/).length;
   const readTime = Math.max(1, Math.ceil(wordCount / 200));
@@ -183,7 +184,7 @@ export const BlogPostTemplate: React.FC<BlogPostTemplateProps> = ({
               {post.author?.node?.avatar?.url ? (
                 <img
                   src={post.author.node.avatar.url}
-                  alt={post.author.node.name}
+                  alt={authorName}
                   className="w-8 h-8 rounded-full object-cover"
                 />
               ) : (
@@ -192,7 +193,7 @@ export const BlogPostTemplate: React.FC<BlogPostTemplateProps> = ({
                 </div>
               )}
               <span className="font-semibold text-[#213343]">
-                {post.author?.node?.name || "Saphran Insights"}
+                {authorName}
               </span>
             </div>
 

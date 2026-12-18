@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizePostContent } from "../../../lib/routes";
 
 interface BlogContentRendererProps {
   content: string;
@@ -9,12 +10,13 @@ export const BlogContentRenderer: React.FC<BlogContentRendererProps> = ({
   content,
   className = "",
 }) => {
-  if (!content) return null;
+  const cleanContent = sanitizePostContent(content);
+  if (!cleanContent) return null;
 
   return (
     <div
       className={`wp-content-prose ${className}`}
-      dangerouslySetInnerHTML={{ __html: content }}
+      dangerouslySetInnerHTML={{ __html: cleanContent }}
     />
   );
 };

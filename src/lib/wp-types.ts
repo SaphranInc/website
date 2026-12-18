@@ -40,6 +40,7 @@ export interface WPPost {
   title: string;
   slug: string;
   date: string;
+  modified?: string;
   excerpt?: string;
   content?: string;
   readingTime?: number;

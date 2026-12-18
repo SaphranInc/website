@@ -216,9 +216,41 @@ export function stripHtml(html: string): string {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
+    .replace(/&#039;|&#8217;|&#8216;/g, "'")
+    .replace(/&#8220;|&#8221;/g, '"')
+    .replace(/&#8211;|&#8212;/g, "–")
     .replace(/&nbsp;/g, " ")
     .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function truncateAtWord(text: string, maxLength = 155): string {
+  const clean = text.trim();
+  if (clean.length <= maxLength) return clean;
+  const slice = clean.slice(0, maxLength);
+  const lastSpace = slice.lastIndexOf(" ");
+  const cut = lastSpace > Math.floor(maxLength * 0.5) ? slice.slice(0, lastSpace) : slice;
+  return `${cut.replace(/[,:;.\-–—\s]+$/, "")}...`;
+}
+
+export function formatAuthorName(rawName?: string | null): string {
+  const trimmed = (rawName || "").trim();
+  if (!trimmed || /^(saphran|admin|editor)$/i.test(trimmed)) {
+    return "Saphran Editorial Team";
+  }
+  return trimmed;
+}
+
+export function sanitizePostContent(html: string): string {
+  if (!html) return "";
+  return html
+    // Remove leftover editorial internal-link placeholders such as [INTERNAL LINK: ...]
+    .replace(/\s*\[INTERNAL LINK:[^\]]*\]/gi, "")
+    // Remove trailing editorial "External link suggestions:" block if present
+    .replace(
+      /(?:<hr[^>]*>\s*)?<p[^>]*>\s*(?:<strong>)?\s*External link suggestions:[\s\S]*?<\/p>/gi,
+      ""
+    )
     .trim();
 }
 
@@ -232,13 +264,14 @@ export function getRouteMeta(
   url: string;
   ogType: string;
   image: string;
+  author?: string;
 } {
   if (page === "blog-post") {
     const activeSlug = post?.slug || slug || "";
     const path = activeSlug ? `/blog/${encodeURIComponent(activeSlug)}/` : "/blog/";
     const cleanTitle = post?.title ? stripHtml(post.title) : "Blog Article";
     const cleanExcerpt = post?.excerpt
-      ? stripHtml(post.excerpt).slice(0, 160)
+      ? truncateAtWord(stripHtml(post.excerpt), 155)
       : PAGE_META["blog-post"].description;
     return {
       title: `${cleanTitle} | Saphran Blog`,
@@ -246,6 +279,7 @@ export function getRouteMeta(
       url: `${SITE_URL}${path}`,
       ogType: "article",
       image: post?.featuredImage?.node?.sourceUrl || DEFAULT_OG_IMAGE,
+      author: formatAuthorName(post?.author?.node?.name),
     };
   }
 
@@ -426,12 +460,38 @@ export function getStructuredData(
     });
   }
 
+  if (page === "casestudies") {
+    graph.push({
+      "@type": "WebPage",
+      "@id": `${meta.url}#webpage`,
+      url: meta.url,
+      name: meta.title,
+      description: meta.description,
+      about: { "@id": orgId },
+      mentions: [
+        {
+          "@type": "Thing",
+          name: "$46M+ Annual Value Delivered (Tier 1 Automotive Supplier Case Study)",
+          description:
+            "Global $400M Tier 1 ETO automotive supplier across 20+ countries achieved $46M+ total annual impact, $8.2M emergency freight reduction, 90%+ faster RFQ turnaround, and +10% forecast accuracy improvement.",
+        },
+        {
+          "@type": "Thing",
+          name: "~$5.3M–$6.1M/year Representative Baseline Impact",
+          description:
+            "Representative single-deployment annual baseline across margin visibility ($2.5M), forecasting and freight ($1.2M), engineering recovery ($800K), and scenario speed ($800K).",
+        },
+      ],
+    });
+  }
+
   if (page === "blog-post" && post) {
     const cleanTitle = post.title ? stripHtml(post.title) : meta.title;
     const cleanDescription = post.excerpt
-      ? stripHtml(post.excerpt).slice(0, 160)
+      ? truncateAtWord(stripHtml(post.excerpt), 155)
       : meta.description;
-    const authorName = post.author?.node?.name || "Saphran";
+    const authorName = formatAuthorName(post.author?.node?.name);
+    const isOrgAuthor = authorName === "Saphran Editorial Team";
     graph.push({
       "@type": "Article",
       headline: cleanTitle,
@@ -442,9 +502,10 @@ export function getStructuredData(
         "@id": meta.url,
       },
       datePublished: post.date,
+      dateModified: post.modified || post.date,
       image: post.featuredImage?.node?.sourceUrl || DEFAULT_OG_IMAGE,
       author: {
-        "@type": "Person",
+        "@type": isOrgAuthor ? "Organization" : "Person",
         name: authorName,
       },
       publisher: { "@id": orgId },

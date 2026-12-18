@@ -1,0 +1,44 @@
+# Saphran
+
+> Saphran is a real-time cost forecasting and margin management platform for engineer-to-order (ETO) manufacturers. It unifies ERP, PLM, CRM, and MES data with live market feeds into one decision layer so commercial, engineering, procurement, and finance teams manage cost and margin from RFQ to delivery.
+
+## Platform Modules
+
+- [Platform Capabilities](https://saphran.com/capabilities/) — Overview of the unified decision layer across ERP, PLM, CRM, and MES systems
+- [PartBase](https://saphran.com/partbase/) — Active commercial and bill-of-materials (BOM) cost management across all programs and plants
+- [QuoteBase](https://saphran.com/quotebase/) — Costing, RFQ quoting, and auditable margin modeling for complex bids
+- [IntelligenceBase](https://saphran.com/intelligencebase/) — Commercial analytics, automated margin walks, and multi-plant executive reporting
+- [SaphranAI](https://saphran.com/saphranai/) — Predictive forecasting and systematic bias detection using historical ERP and program data
+- [ScenarioPro](https://saphran.com/scenariopro/) — What-if cost, volume, material, and foreign-exchange simulations before multi-year bid commitments
+
+## Who Saphran Serves
+
+- Tier 1, Tier 2, and Tier 3 automotive suppliers and global engineer-to-order (ETO) manufacturers managing volatile input costs, custom program bids, and multi-plant, multi-currency operations (supporting 20+ countries).
+- High-growth Series A+ ETO manufacturers ($5M–$40M annual revenue) via the [Startup Partner Program](https://saphran.com/startup/).
+
+## Key Integrations
+
+- ERP, PLM, CRM, and MES systems including SAP, Oracle ERP, Salesforce CRM, Aras PLM, QAD, and proprietary internal databases, plus live commodity and market data feeds — without requiring system migration.
+
+## Verified Results & Benchmarks
+
+- **$46M+ annual value delivered** in a global Tier 1 automotive supplier deployment ($400M annual revenue, operations across 20+ countries), including:
+  - **$8.2M** in emergency freight cost reduction
+  - **90%+ faster** RFQ response turnaround (reduced from 3–4 weeks to days)
+  - **+10%** year-over-year forecast accuracy improvement
+- **~$5.3M – $6.1M / year** representative baseline annual impact across single-deployment cost, forecasting, engineering recovery, and scenario speed benchmarks.
+
+## Leadership & Company
+
+- **Company:** Saphran Inc.
+- **CEO:** Sean Lefever
+- **Contact:** atrivedi@saphran.com
+
+## Key Pages & Resources
+
+- [Case Studies](https://saphran.com/casestudies/)
+- [About Saphran](https://saphran.com/about/)
+- [Blog & Market Intelligence](https://saphran.com/blog/)
+- [Book a Discovery Call](https://saphran.com/contact/)
+- [Startup Partner Program](https://saphran.com/startup/)
+- [Sitemap](https://saphran.com/sitemap.xml)

@@ -77,6 +77,7 @@ export const GET_POSTS_QUERY = `
         title
         slug
         date
+        modified
         excerpt
         author {
           node {
@@ -119,6 +120,7 @@ export const GET_POST_BY_SLUG_QUERY = `
       title
       slug
       date
+      modified
       content
       excerpt
       author {

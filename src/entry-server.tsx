@@ -12,6 +12,7 @@ export {
   getPageHref,
   getRouteMeta,
   getStructuredData,
+  sanitizePostContent,
   SITE_URL,
 } from "./lib/routes";
 export { MOCK_BLOG_POSTS } from "./lib/wp";
