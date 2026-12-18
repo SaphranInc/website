@@ -2,34 +2,47 @@ import React, { useEffect, useState } from "react";
 import { ArrowLeft, Calendar, User, Clock, Share2, Check, Tag } from "lucide-react";
 import { WPPost } from "../../../lib/wp-types";
 import { getPostBySlug, isWPConfigured, MOCK_BLOG_POSTS } from "../../../lib/wp";
+import { getPageHref, Page } from "../../../lib/routes";
 import { BlogContentRenderer } from "./BlogContentRenderer";
 
 interface BlogPostTemplateProps {
   slug: string;
   onBack: () => void;
+  onNavigate?: (page: Page) => void;
+  initialPost?: WPPost | null;
+  onPostLoaded?: (post: WPPost | null) => void;
   onSelectCategory?: (category: string) => void;
 }
 
 export const BlogPostTemplate: React.FC<BlogPostTemplateProps> = ({
   slug,
   onBack,
+  onNavigate,
+  initialPost,
+  onPostLoaded,
 }) => {
-  const [post, setPost] = useState<WPPost | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const matchedInitial = initialPost && initialPost.slug === slug ? initialPost : null;
+  const [post, setPost] = useState<WPPost | null>(matchedInitial);
+  const [loading, setLoading] = useState<boolean>(!matchedInitial);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
 
   useEffect(() => {
     let isMounted = true;
+    const hasMatched = Boolean(initialPost && initialPost.slug === slug);
     const loadPost = async () => {
-      setLoading(true);
+      if (!hasMatched) {
+        setLoading(true);
+      }
       setError(null);
 
       // If WP GraphQL is not configured yet or has placeholder URL, find in mock data
       if (!isWPConfigured()) {
         const found = MOCK_BLOG_POSTS.find((p) => p.slug === slug);
         if (isMounted) {
-          setPost(found || MOCK_BLOG_POSTS[0]);
+          const resolved = found || MOCK_BLOG_POSTS[0];
+          setPost(resolved);
+          onPostLoaded?.(resolved);
           setLoading(false);
         }
         return;
@@ -40,18 +53,21 @@ export const BlogPostTemplate: React.FC<BlogPostTemplateProps> = ({
         if (isMounted) {
           if (data) {
             setPost(data);
-          } else {
+            onPostLoaded?.(data);
+          } else if (!hasMatched) {
             // Check fallback if not in remote WP
-            const fallback = MOCK_BLOG_POSTS.find((p) => p.slug === slug);
-            setPost(fallback || null);
+            const fallback = MOCK_BLOG_POSTS.find((p) => p.slug === slug) || null;
+            setPost(fallback);
+            onPostLoaded?.(fallback);
           }
         }
       } catch (err: any) {
         console.warn("Failed fetching post from WPGraphQL, falling back:", err);
-        if (isMounted) {
+        if (isMounted && !hasMatched) {
           setError(err?.message || "Failed to load post");
-          const fallback = MOCK_BLOG_POSTS.find((p) => p.slug === slug);
-          setPost(fallback || MOCK_BLOG_POSTS[0]);
+          const fallback = MOCK_BLOG_POSTS.find((p) => p.slug === slug) || MOCK_BLOG_POSTS[0];
+          setPost(fallback);
+          onPostLoaded?.(fallback);
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -95,12 +111,17 @@ export const BlogPostTemplate: React.FC<BlogPostTemplateProps> = ({
         <p className="text-sm text-[#5A5F63] mb-6">
           The requested article may have been moved or unpublished.
         </p>
-        <button
-          onClick={onBack}
+        <a
+          href={getPageHref("blog")}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            onBack();
+          }}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded bg-[#58A972] text-white text-xs font-semibold hover:bg-[#43875a] transition-all cursor-pointer"
         >
           <ArrowLeft size={14} /> Back to all articles
-        </button>
+        </a>
       </div>
     );
   }
@@ -109,6 +130,7 @@ export const BlogPostTemplate: React.FC<BlogPostTemplateProps> = ({
     month: "long",
     day: "numeric",
     year: "numeric",
+    timeZone: "UTC",
   });
 
   const textContent = (post.content || "").replace(/<[^>]+>/g, "");
@@ -119,13 +141,18 @@ export const BlogPostTemplate: React.FC<BlogPostTemplateProps> = ({
     <article className="pt-28 pb-24 min-h-screen bg-white">
       {/* Top Breadcrumb & Navigation */}
       <div className="max-w-[840px] mx-auto px-6 mb-8">
-        <button
-          onClick={onBack}
+        <a
+          href={getPageHref("blog")}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            onBack();
+          }}
           className="inline-flex items-center gap-2 text-xs font-medium text-[#5A5F63] hover:text-[#213343] transition-colors cursor-pointer group"
         >
           <ArrowLeft size={14} className="group-hover:-translate-x-1 transition-transform" />
           Back to all articles
-        </button>
+        </a>
       </div>
 
       {/* Article Header */}
@@ -245,14 +272,21 @@ export const BlogPostTemplate: React.FC<BlogPostTemplateProps> = ({
             <p className="text-xs text-white/70 leading-relaxed mb-6">
               Connect with our industrial costing specialists to see how QuoteBase™ and SaphranAI™ integrate with your existing ERP and CAD/BOM workflows.
             </p>
-            <button
-              onClick={() => {
-                window.location.hash = "contact";
+            <a
+              href={getPageHref("contact")}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                if (onNavigate) {
+                  onNavigate("contact");
+                } else {
+                  window.location.href = getPageHref("contact");
+                }
               }}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[5px] bg-[#58A972] text-white text-xs font-semibold hover:bg-[#43875a] transition-all cursor-pointer"
             >
               Book a Discovery Call
-            </button>
+            </a>
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Search, RefreshCw, X } from "lucide-react";
 import { WPPost } from "../../../lib/wp-types";
-import { getPosts, getPostBySlug, isWPConfigured, MOCK_BLOG_POSTS } from "../../../lib/wp";
+import { getAllPosts, getPostBySlug, isWPConfigured, MOCK_BLOG_POSTS } from "../../../lib/wp";
 import { BlogCard } from "./BlogCard";
 import { FeaturedHeroPost } from "./FeaturedHeroPost";
 
@@ -29,20 +29,31 @@ function matchesQuery(post: WPPost, q: string): boolean {
 
 interface BlogListProps {
   onSelectPost: (slug: string) => void;
+  initialPosts?: WPPost[];
+  initialFeaturedPost?: WPPost | null;
 }
 
-export const BlogList: React.FC<BlogListProps> = ({ onSelectPost }) => {
+export const BlogList: React.FC<BlogListProps> = ({
+  onSelectPost,
+  initialPosts,
+  initialFeaturedPost,
+}) => {
+  const hasInitial = Boolean(initialPosts && initialPosts.length > 0);
   // All posts fetched from WP (unpaged, used as the local search index)
-  const [allPosts, setAllPosts] = useState<WPPost[]>([]);
-  const [featuredPost, setFeaturedPost] = useState<WPPost | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [allPosts, setAllPosts] = useState<WPPost[]>(() => initialPosts ?? []);
+  const [featuredPost, setFeaturedPost] = useState<WPPost | null>(() =>
+    initialFeaturedPost !== undefined
+      ? initialFeaturedPost
+      : initialPosts?.find((p) => p.slug === PINNED_FEATURED_SLUG) ?? initialPosts?.[0] ?? null
+  );
+  const [loading, setLoading] = useState<boolean>(!hasInitial);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ─── Initial data fetch ─────────────────────────────────────────────────────
-  const loadAllBlogData = async () => {
-    setLoading(true);
+  const loadAllBlogData = async (silent = false) => {
+    if (!silent) setLoading(true);
 
     if (!isWPConfigured()) {
       const featured = MOCK_BLOG_POSTS[0];
@@ -53,26 +64,26 @@ export const BlogList: React.FC<BlogListProps> = ({ onSelectPost }) => {
     }
 
     try {
-      const [pinnedPost, generalResult] = await Promise.all([
+      const [pinnedPost, nodes] = await Promise.all([
         getPostBySlug(PINNED_FEATURED_SLUG).catch(() => null),
-        // Fetch a large page to power the local search index
-        getPosts({ first: 50 }),
+        getAllPosts(),
       ]);
 
-      const nodes = generalResult?.nodes || [];
       setFeaturedPost(pinnedPost ?? nodes[0] ?? null);
       setAllPosts(nodes);
     } catch (err: any) {
       console.warn("WPGraphQL fetch failed, using fallback data:", err);
-      setFeaturedPost(MOCK_BLOG_POSTS[0]);
-      setAllPosts(MOCK_BLOG_POSTS);
+      if (!silent) {
+        setFeaturedPost(MOCK_BLOG_POSTS[0]);
+        setAllPosts(MOCK_BLOG_POSTS);
+      }
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadAllBlogData();
+    loadAllBlogData(hasInitial);
   }, []);
 
   // ─── Debounced local search ─────────────────────────────────────────────────

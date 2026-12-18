@@ -173,6 +173,23 @@ export async function getPosts(options: {
   return data.posts;
 }
 
+export async function getAllPosts(): Promise<WPPost[]> {
+  const all: WPPost[] = [];
+  let after: string | null = null;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const page = await getPosts({ first: 50, after });
+    if (page?.nodes?.length) {
+      all.push(...page.nodes);
+    }
+    hasNextPage = Boolean(page?.pageInfo?.hasNextPage && page?.pageInfo?.endCursor);
+    after = page?.pageInfo?.endCursor ?? null;
+  }
+
+  return all;
+}
+
 export async function getPostBySlug(slug: string): Promise<WPPost | null> {
   const data = await fetchWPGraphQL<WPSinglePostResponse>(GET_POST_BY_SLUG_QUERY, {
     slug,
@@ -189,7 +206,7 @@ export const MOCK_BLOG_POSTS: WPPost[] = [
     databaseId: 101,
     title: "Navigating Cost Volatility: Why ETO Manufacturers Need Predictive Pricing",
     slug: "navigating-cost-volatility-eto-manufacturers",
-    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
+    date: "2026-10-01T12:00:00.000Z",
     excerpt:
       "<p>Engineer-to-order manufacturing faces unprecedented variance in materials, specialized labor, and logistical surcharges. Here is how modern margin governance solves it.</p>",
     content: `
@@ -236,7 +253,7 @@ export const MOCK_BLOG_POSTS: WPPost[] = [
     databaseId: 102,
     title: "The Shift from Legacy Spreadsheets to Centralized Commercial Intelligence",
     slug: "shift-from-legacy-spreadsheets-centralized-intelligence",
-    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 10).toISOString(),
+    date: "2026-09-20T12:00:00.000Z",
     excerpt:
       "<p>Spreadsheet decay poses existential risks to complex industrial quoting. Discover how unified commercial data architectures eradicate version silos.</p>",
     content: `
@@ -265,7 +282,7 @@ export const MOCK_BLOG_POSTS: WPPost[] = [
     databaseId: 103,
     title: "AI in Heavy Industry: Practical Predictive Modeling for Long-Cycle Bids",
     slug: "ai-in-heavy-industry-predictive-modeling",
-    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 18).toISOString(),
+    date: "2026-09-10T12:00:00.000Z",
     excerpt:
       "<p>Demystifying AI for custom equipment producers: how machine learning models spot cost outliers and highlight win probabilities.</p>",
     content: `

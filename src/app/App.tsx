@@ -10,8 +10,33 @@ import teamAmiSrc from "../imports/team_ami.png";
 import teamMeganSrc from "../imports/team_megan.png";
 import { BlogList } from "./components/blog/BlogList";
 import { BlogPostTemplate } from "./components/blog/BlogPostTemplate";
+import {
+  Page,
+  getPageHref,
+  parseRoute,
+  getRouteMeta,
+  getStructuredData,
+  HOME_FAQS,
+  CAPABILITIES_FAQS,
+  CONTACT_FAQS,
+  InitialBlogData,
+} from "../lib/routes";
+import type { WPPost } from "../lib/wp-types";
 
-type Page = "home" | "capabilities" | "contact" | "startup" | "quotebase" | "partbase" | "intelligencebase" | "saphranai" | "scenariopro" | "privacypolicy" | "termsofuse" | "about" | "casestudies" | "blog" | "blog-post";
+function navProps(
+  targetPage: Page,
+  setPage: (p: Page, slug?: string) => void,
+  slug?: string
+) {
+  return {
+    href: getPageHref(targetPage, slug),
+    onClick: (e: React.MouseEvent<HTMLElement>) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      setPage(targetPage, slug);
+    },
+  };
+}
 
 const INK = "#213343";
 const GREEN = "#58A972";
@@ -78,32 +103,53 @@ function Eyebrow({
 function PrimaryBtn({
   children,
   onClick,
+  href,
   full = false,
   type = "button",
 }: {
   children: React.ReactNode;
-  onClick?: () => void;
+  onClick?: (e: React.MouseEvent<HTMLElement>) => void;
+  href?: string;
   full?: boolean;
   type?: "button" | "submit";
 }) {
+  const cls = `inline-flex items-center justify-center gap-2 text-sm font-semibold px-6 py-[11px] rounded-[5px] transition-all duration-150 active:scale-[0.98] cursor-pointer ${full ? "w-full" : ""
+    }`;
+  const style = {
+    background: GREEN,
+    color: INK,
+    fontFamily: "'Poppins', sans-serif",
+  };
+  const onMouseEnter = (e: React.MouseEvent<HTMLElement>) => {
+    (e.currentTarget as HTMLElement).style.background = "#4f9e68";
+  };
+  const onMouseLeave = (e: React.MouseEvent<HTMLElement>) => {
+    (e.currentTarget as HTMLElement).style.background = GREEN;
+  };
+
+  if (href) {
+    return (
+      <a
+        href={href}
+        onClick={onClick}
+        className={cls}
+        style={style}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+      >
+        {children}
+      </a>
+    );
+  }
+
   return (
     <button
       type={type}
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-2 text-sm font-semibold px-6 py-[11px] rounded-[5px] transition-all duration-150 active:scale-[0.98] cursor-pointer ${
-        full ? "w-full" : ""
-      }`}
-      style={{
-        background: GREEN,
-        color: INK,
-        fontFamily: "'Poppins', sans-serif",
-      }}
-      onMouseEnter={(e) => {
-        (e.currentTarget as HTMLElement).style.background = "#4f9e68";
-      }}
-      onMouseLeave={(e) => {
-        (e.currentTarget as HTMLElement).style.background = GREEN;
-      }}
+      className={cls}
+      style={style}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
     >
       {children}
     </button>
@@ -113,33 +159,55 @@ function PrimaryBtn({
 function OutlineBtn({
   children,
   onClick,
+  href,
   dark = false,
 }: {
   children: React.ReactNode;
-  onClick?: () => void;
+  onClick?: (e: React.MouseEvent<HTMLElement>) => void;
+  href?: string;
   dark?: boolean;
 }) {
   const col = dark ? "rgba(255,255,255,0.62)" : SLATE;
   const bdr = dark ? "rgba(255,255,255,0.22)" : "rgba(33,51,67,0.18)";
+  const cls = "inline-flex items-center gap-2 text-sm font-medium px-6 py-[11px] rounded-[5px] transition-all duration-150 cursor-pointer";
+  const style = {
+    color: col,
+    border: `1px solid ${bdr}`,
+    fontFamily: "'Poppins', sans-serif",
+  };
+  const onMouseEnter = (e: React.MouseEvent<HTMLElement>) => {
+    (e.currentTarget as HTMLElement).style.color = dark ? "#fff" : GRAPHITE;
+    (e.currentTarget as HTMLElement).style.borderColor = dark
+      ? "rgba(255,255,255,0.44)"
+      : "rgba(33,51,67,0.35)";
+  };
+  const onMouseLeave = (e: React.MouseEvent<HTMLElement>) => {
+    (e.currentTarget as HTMLElement).style.color = col;
+    (e.currentTarget as HTMLElement).style.borderColor = bdr;
+  };
+
+  if (href) {
+    return (
+      <a
+        href={href}
+        onClick={onClick}
+        className={cls}
+        style={style}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+      >
+        {children}
+      </a>
+    );
+  }
+
   return (
     <button
       onClick={onClick}
-      className="inline-flex items-center gap-2 text-sm font-medium px-6 py-[11px] rounded-[5px] transition-all duration-150 cursor-pointer"
-      style={{
-        color: col,
-        border: `1px solid ${bdr}`,
-        fontFamily: "'Poppins', sans-serif",
-      }}
-      onMouseEnter={(e) => {
-        (e.currentTarget as HTMLElement).style.color = dark ? "#fff" : GRAPHITE;
-        (e.currentTarget as HTMLElement).style.borderColor = dark
-          ? "rgba(255,255,255,0.44)"
-          : "rgba(33,51,67,0.35)";
-      }}
-      onMouseLeave={(e) => {
-        (e.currentTarget as HTMLElement).style.color = col;
-        (e.currentTarget as HTMLElement).style.borderColor = bdr;
-      }}
+      className={cls}
+      style={style}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
     >
       {children}
     </button>
@@ -155,24 +223,27 @@ function CountUp({
   prefix?: string;
   suffix?: string;
 }) {
-  const [val, setVal] = useState(0);
+  // Initialize at final value so SSR HTML and initial hydration show real KPI numbers
+  const [val, setVal] = useState(to);
   const ref = useRef<HTMLSpanElement>(null);
   const ran = useRef(false);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    let timer: ReturnType<typeof setInterval> | null = null;
     const obs = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && !ran.current) {
           ran.current = true;
           const steps = 48;
           let cur = 0;
-          const t = setInterval(() => {
+          setVal(0);
+          timer = setInterval(() => {
             cur += to / steps;
             if (cur >= to) {
               setVal(to);
-              clearInterval(t);
+              if (timer) clearInterval(timer);
             } else {
               setVal(Math.round(cur * 10) / 10);
             }
@@ -182,7 +253,10 @@ function CountUp({
       { threshold: 0.3 }
     );
     obs.observe(el);
-    return () => obs.disconnect();
+    return () => {
+      obs.disconnect();
+      if (timer) clearInterval(timer);
+    };
   }, [to]);
 
   return (
@@ -213,18 +287,17 @@ function CapabilitySubNav({ currentPage, setPage }: { currentPage: Page; setPage
           {CAPABILITY_MODULES.map((m) => {
             const isActive = m.page === currentPage;
             return (
-              <button
+              <a
                 key={m.page}
-                onClick={() => setPage(m.page)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                  isActive
+                {...navProps(m.page, setPage)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${isActive
                     ? "bg-[#213343] text-white shadow-xs"
                     : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
-                }`}
+                  }`}
               >
                 <span className={isActive ? "text-[#58A972]" : "text-slate-400"}>{m.icon}</span>
                 <span>{m.name}</span>
-              </button>
+              </a>
             );
           })}
         </div>
@@ -252,8 +325,8 @@ function CapabilityFooterNav({ currentPage, setPage }: { currentPage: Page; setP
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Previous Button */}
-            <button
-              onClick={() => setPage(prevModule.page)}
+            <a
+              {...navProps(prevModule.page, setPage)}
               className="group p-5 bg-white rounded-xl border border-slate-200/90 hover:border-[#58A972] shadow-xs hover:shadow-md transition-all text-left flex items-start gap-4 cursor-pointer"
             >
               <div className="w-10 h-10 rounded-lg bg-slate-100 group-hover:bg-[#58A972]/10 text-slate-600 group-hover:text-[#58A972] flex items-center justify-center shrink-0 transition-colors">
@@ -267,11 +340,11 @@ function CapabilityFooterNav({ currentPage, setPage }: { currentPage: Page; setP
                 </div>
                 <div className="text-xs text-slate-500 line-clamp-1 mt-1 font-sans">{prevModule.desc}</div>
               </div>
-            </button>
+            </a>
 
             {/* Next Button */}
-            <button
-              onClick={() => setPage(nextModule.page)}
+            <a
+              {...navProps(nextModule.page, setPage)}
               className="group p-5 bg-white rounded-xl border border-slate-200/90 hover:border-[#58A972] shadow-xs hover:shadow-md transition-all text-right flex items-start justify-between gap-4 cursor-pointer"
             >
               <div className="min-w-0">
@@ -285,7 +358,7 @@ function CapabilityFooterNav({ currentPage, setPage }: { currentPage: Page; setP
               <div className="w-10 h-10 rounded-lg bg-[#213343] group-hover:bg-[#58A972] text-white flex items-center justify-center shrink-0 transition-colors">
                 <ArrowRight size={18} />
               </div>
-            </button>
+            </a>
           </div>
         </div>
 
@@ -293,38 +366,44 @@ function CapabilityFooterNav({ currentPage, setPage }: { currentPage: Page; setP
         <div>
           <div className="flex items-center justify-between mb-4">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 font-mono">Jump Directly To Any Capability:</h4>
-            <button
-              onClick={() => setPage("capabilities")}
+            <a
+              {...navProps("capabilities", setPage)}
               className="text-xs font-semibold text-[#58A972] hover:text-[#213343] flex items-center gap-1 transition-colors cursor-pointer"
             >
               All Capabilities Overview <ArrowRight size={12} />
-            </button>
+            </a>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {CAPABILITY_MODULES.map((m) => {
               const isActive = m.page === currentPage;
-              return (
-                <button
-                  key={m.page}
-                  onClick={() => setPage(m.page)}
-                  disabled={isActive}
-                  className={`p-3.5 rounded-lg border text-left transition-all flex flex-col justify-between h-full ${
-                    isActive
-                      ? "bg-[#213343] border-[#213343] text-white cursor-default shadow-xs"
-                      : "bg-white border-slate-200 hover:border-[#58A972] text-slate-700 hover:shadow-xs cursor-pointer"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className={isActive ? "text-[#58A972]" : "text-slate-400"}>{m.icon}</span>
-                      {isActive && <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#58A972]/20 text-[#58A972] font-semibold">Viewing</span>}
-                    </div>
-                    <div className={`text-xs font-bold font-sans ${isActive ? "text-white" : "text-[#213343]"}`}>{m.name}</div>
-                    <div className={`text-[10px] line-clamp-2 mt-1 leading-tight font-sans ${isActive ? "text-slate-300" : "text-slate-500"}`}>
-                      {m.tag}
-                    </div>
+              const inner = (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className={isActive ? "text-[#58A972]" : "text-slate-400"}>{m.icon}</span>
+                    {isActive && <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#58A972]/20 text-[#58A972] font-semibold">Viewing</span>}
                   </div>
-                </button>
+                  <div className={`text-xs font-bold font-sans ${isActive ? "text-white" : "text-[#213343]"}`}>{m.name}</div>
+                  <div className={`text-[10px] line-clamp-2 mt-1 leading-tight font-sans ${isActive ? "text-slate-300" : "text-slate-500"}`}>
+                    {m.tag}
+                  </div>
+                </div>
+              );
+              return isActive ? (
+                <div
+                  key={m.page}
+                  aria-current="page"
+                  className="p-3.5 rounded-lg border text-left transition-all flex flex-col justify-between h-full bg-[#213343] border-[#213343] text-white cursor-default shadow-xs"
+                >
+                  {inner}
+                </div>
+              ) : (
+                <a
+                  key={m.page}
+                  {...navProps(m.page, setPage)}
+                  className="p-3.5 rounded-lg border text-left transition-all flex flex-col justify-between h-full bg-white border-slate-200 hover:border-[#58A972] text-slate-700 hover:shadow-xs cursor-pointer"
+                >
+                  {inner}
+                </a>
               );
             })}
           </div>
@@ -367,17 +446,16 @@ function FaqItem({
           <ChevronDown size={13} className="shrink-0 mt-0.5 opacity-40" />
         )}
       </button>
-      {open && (
-        <p
-          className="pb-5 text-sm leading-relaxed"
-          style={{
-            color: dark ? "rgba(255,255,255,0.44)" : SLATE,
-            fontFamily: "'Poppins', sans-serif",
-          }}
-        >
-          {a}
-        </p>
-      )}
+      <p
+        hidden={!open}
+        className="pb-5 text-sm leading-relaxed"
+        style={{
+          color: dark ? "rgba(255,255,255,0.44)" : SLATE,
+          fontFamily: "'Poppins', sans-serif",
+        }}
+      >
+        {a}
+      </p>
     </div>
   );
 }
@@ -425,19 +503,21 @@ function HeroMockup({ setPage }: { setPage: (p: Page) => void }) {
           </span>
         </div>
         <div className="flex items-center gap-1.5">
-          {["Q4 2024", "All Plants"].map((l, i) => (
-            <span
-              key={l}
-              className="text-[9px] px-2 py-0.5 rounded"
-              style={{
-                background: i === 0 ? `${GREEN}1A` : "rgba(33,51,67,0.06)",
-                color: i === 0 ? GREEN : SLATE,
-                fontFamily: "'Poppins', sans-serif",
-              }}
-            >
-              {l}
-            </span>
-          ))}
+            {
+              ["Q4 2026", "All Plants"].map((l, i) => (
+                <span
+                  key={l}
+                  className="text-[9px] px-2 py-0.5 rounded"
+                  style={{
+                    background: i === 0 ? `${GREEN}1A` : "rgba(33,51,67,0.06)",
+                    color: i === 0 ? GREEN : SLATE,
+                    fontFamily: "'Poppins', sans-serif",
+                  }}
+                >
+                  {l}
+                </span>
+              ))
+            }
         </div>
       </div>
 
@@ -445,10 +525,10 @@ function HeroMockup({ setPage }: { setPage: (p: Page) => void }) {
         {/* KPI tiles */}
         <div className="grid grid-cols-4 gap-2.5">
           {[
-            { label: "Program Margin",    val: "+12.4%", delta: "▲ 2.3 pts vs Q3", pos: true  },
-            { label: "Forecast Accuracy", val: "94.7%",  delta: "▲ +10% YoY",      pos: true  },
-            { label: "Open RFQs",         val: "23",     delta: "5 closing this wk", pos: true  },
-            { label: "Cost Variance",     val: "−1.2%",  delta: "Within threshold",  pos: false },
+            { label: "Program Margin", val: "+12.4%", delta: "▲ 2.3 pts vs Q3", pos: true },
+            { label: "Forecast Accuracy", val: "94.7%", delta: "▲ +10% YoY", pos: true },
+            { label: "Open RFQs", val: "23", delta: "5 closing this wk", pos: true },
+            { label: "Cost Variance", val: "−1.2%", delta: "Within threshold", pos: false },
           ].map((k, i) => (
             <div
               key={i}
@@ -496,7 +576,7 @@ function HeroMockup({ setPage }: { setPage: (p: Page) => void }) {
               className="text-[9px] font-medium"
               style={{ color: INK, fontFamily: "'Poppins', sans-serif" }}
             >
-              Margin Waterfall: Q4 2024
+              Margin Waterfall: Q4 2026
             </span>
             <div className="flex gap-4">
               {[
@@ -532,12 +612,12 @@ function HeroMockup({ setPage }: { setPage: (p: Page) => void }) {
               />
             ))}
             {[
-              { x: 10,  y: 44, h: 26, c: GREEN       },
-              { x: 83,  y: 34, h: 10, c: GREEN       },
-              { x: 156, y: 40, h: 6,  c: GREEN_TINT  },
-              { x: 229, y: 51, h: -11, c: "#C4473A"  },
-              { x: 302, y: 33, h: 18, c: GREEN       },
-              { x: 375, y: 26, h: 7,  c: GREEN       },
+              { x: 10, y: 44, h: 26, c: GREEN },
+              { x: 83, y: 34, h: 10, c: GREEN },
+              { x: 156, y: 40, h: 6, c: GREEN_TINT },
+              { x: 229, y: 51, h: -11, c: "#C4473A" },
+              { x: 302, y: 33, h: 18, c: GREEN },
+              { x: 375, y: 26, h: 7, c: GREEN },
             ].map((b, i) => (
               <rect
                 key={i}
@@ -577,20 +657,20 @@ function HeroMockup({ setPage }: { setPage: (p: Page) => void }) {
             ["SaphranAI", false, "saphranai"],
             ["ScenarioPro", false, "scenariopro"],
           ].map(([m, active, target]) => (
-            <button
+            <a
               key={m as string}
-              onClick={() => setPage(target as Page)}
-              className="flex-1 rounded-[3px] px-2 py-2 text-center transition-all hover:scale-105"
+              {...navProps(target as Page, setPage)}
+              className="flex-1 rounded-[3px] px-2 py-2 text-center transition-all hover:scale-105 cursor-pointer"
               style={
                 active
                   ? {
-                      background: `${GREEN}16`,
-                      border: `1px solid ${GREEN}50`,
-                    }
+                    background: `${GREEN}16`,
+                    border: `1px solid ${GREEN}50`,
+                  }
                   : {
-                      background: BONE,
-                      border: "1px solid rgba(33,51,67,0.08)",
-                    }
+                    background: BONE,
+                    border: "1px solid rgba(33,51,67,0.08)",
+                  }
               }
             >
               <p
@@ -602,7 +682,7 @@ function HeroMockup({ setPage }: { setPage: (p: Page) => void }) {
               >
                 {m as string}
               </p>
-            </button>
+            </a>
           ))}
         </div>
       </div>
@@ -644,8 +724,8 @@ function ScenarioMockup() {
       </div>
       <div className="p-5 space-y-3">
         {[
-          { label: "Base Forecast",      margin: "18.4%", delta: "baseline", active: false, w: "64%" },
-          { label: "Optimised Sourcing", margin: "21.7%", delta: "+3.3 pts", active: true,  w: "80%" },
+          { label: "Base Forecast", margin: "18.4%", delta: "baseline", active: false, w: "64%" },
+          { label: "Optimised Sourcing", margin: "21.7%", delta: "+3.3 pts", active: true, w: "80%" },
           { label: "Aggressive Pricing", margin: "24.1%", delta: "+5.7 pts", active: false, w: "90%" },
         ].map((s, i) => (
           <div
@@ -862,10 +942,10 @@ function QuotingMockup() {
         </div>
         <div className="space-y-2.5">
           {[
-            { step: "Cost model pull from ERP",  time: "~2 min",   done: true  },
-            { step: "Margin scenario modelling",  time: "~5 min",   done: true  },
-            { step: "Approval routing",           time: "~1 hr",    done: true  },
-            { step: "Customer delivery",          time: "same day", done: false },
+            { step: "Cost model pull from ERP", time: "~2 min", done: true },
+            { step: "Margin scenario modelling", time: "~5 min", done: true },
+            { step: "Approval routing", time: "~1 hr", done: true },
+            { step: "Customer delivery", time: "same day", done: false },
           ].map((s, i) => (
             <div key={i} className="flex items-center gap-3">
               <div
@@ -911,11 +991,11 @@ function QuotingMockup() {
 
 function ArchFlow() {
   const stages = [
-    { num: "01", label: "Pre-Target",     desc: "Market intelligence & program identification" },
-    { num: "02", label: "Targeting",      desc: "Bid qualification & early cost estimation" },
+    { num: "01", label: "Pre-Target", desc: "Market intelligence & program identification" },
+    { num: "02", label: "Targeting", desc: "Bid qualification & early cost estimation" },
     { num: "03", label: "Cost & Quoting", desc: "Margin modelling, RFQ response, scenario analysis" },
     { num: "04", label: "Pre-Production", desc: "Program lock, supplier coordination & cost lock-in" },
-    { num: "05", label: "Production",     desc: "Real-time cost tracking, variance alerts & margin protection" },
+    { num: "05", label: "Production", desc: "Real-time cost tracking, variance alerts & margin protection" },
   ];
   return (
     <div className="overflow-x-auto pb-1">
@@ -931,8 +1011,8 @@ function ArchFlow() {
                   i === 0
                     ? "4px 0 0 4px"
                     : i === stages.length - 1
-                    ? "0 4px 4px 0"
-                    : 0,
+                      ? "0 4px 4px 0"
+                      : 0,
               }}
             >
               <span
@@ -978,9 +1058,11 @@ function ArchFlow() {
 
 function Header({
   page,
+  blogSlug,
   setPage,
 }: {
   page: Page;
+  blogSlug?: string;
   setPage: (p: Page) => void;
 }) {
   const [scrolled, setScrolled] = useState(false);
@@ -1001,7 +1083,7 @@ function Header({
     setCapDropdownOpen(false);
     setMobileMenuOpen(false);
     setMobileCapOpen(false);
-  }, [page]);
+  }, [page, blogSlug]);
 
   // Prevent body scroll when mobile menu is open
   useEffect(() => {
@@ -1042,21 +1124,21 @@ function Header({
         style={
           scrolled || mobileMenuOpen
             ? {
-                background: "rgba(246,244,239,0.98)",
-                backdropFilter: "blur(12px)",
-                borderBottom: "1px solid rgba(33,51,67,0.09)",
-              }
+              background: "rgba(246,244,239,0.98)",
+              backdropFilter: "blur(12px)",
+              borderBottom: "1px solid rgba(33,51,67,0.09)",
+            }
             : { background: "rgba(246,244,239,0.90)", backdropFilter: "blur(8px)" }
         }
       >
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center h-[62px] gap-4">
           {/* Logo */}
-          <button
-            onClick={() => setPage("home")}
+          <a
+            {...navProps("home", setPage)}
             className="flex items-center gap-2.5 mr-auto cursor-pointer"
           >
             <img src={logoSrc} alt="Saphran" style={{ height: 28, width: "auto" }} />
-          </button>
+          </a>
 
           {/* Desktop nav */}
           <nav className="hidden md:flex items-center gap-7">
@@ -1065,41 +1147,52 @@ function Header({
               onMouseEnter={handleMouseEnter}
               onMouseLeave={handleMouseLeave}
             >
-              <button
-                onClick={() => { setPage("capabilities"); setCapDropdownOpen(false); }}
+              <a
+                href={getPageHref("capabilities")}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  setPage("capabilities");
+                  setCapDropdownOpen(false);
+                }}
                 className="inline-flex items-center gap-1 text-sm transition-colors cursor-pointer py-1"
                 style={navLinkStyle(page === "capabilities" || capItems.some(i => i.page === page))}
               >
                 Capabilities <ChevronDown size={14} className={`transition-transform duration-200 ${capDropdownOpen ? "rotate-180" : ""}`} />
-              </button>
+              </a>
               {capDropdownOpen && (
                 <div
                   className="absolute top-full left-0 w-72 bg-white rounded-lg shadow-xl border border-slate-200/80 py-2 mt-1 z-50"
                   style={{ boxShadow: "0 12px 36px rgba(33,51,67,0.14)" }}
                 >
                   {capItems.map((item) => (
-                    <button
+                    <a
                       key={item.page}
-                      onClick={() => { setPage(item.page); setCapDropdownOpen(false); }}
-                      className={`w-full text-left px-4 py-2.5 transition-colors flex flex-col hover:bg-[#F6F4EF] cursor-pointer ${
-                        page === item.page ? "bg-[#58A972]/10 border-l-2 border-[#58A972]" : ""
-                      }`}
+                      href={getPageHref(item.page)}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                        e.preventDefault();
+                        setPage(item.page);
+                        setCapDropdownOpen(false);
+                      }}
+                      className={`w-full text-left px-4 py-2.5 transition-colors flex flex-col hover:bg-[#F6F4EF] cursor-pointer ${page === item.page ? "bg-[#58A972]/10 border-l-2 border-[#58A972]" : ""
+                        }`}
                     >
                       <span className="text-xs font-bold text-slate-900 font-sans">{item.name}</span>
                       <span className="text-[10px] text-slate-500 font-mono mt-0.5">{item.tag}</span>
-                    </button>
+                    </a>
                   ))}
                 </div>
               )}
             </div>
-            <button onClick={() => setPage("casestudies")} className="text-sm transition-colors cursor-pointer" style={navLinkStyle(page === "casestudies")}>Case Studies</button>
-            <button onClick={() => setPage("blog")} className="text-sm transition-colors cursor-pointer" style={navLinkStyle(page === "blog" || page === "blog-post")}>Blog</button>
-            <button onClick={() => setPage("contact")} className="text-sm transition-colors cursor-pointer" style={navLinkStyle(page === "contact")}>Contact</button>
+            <a {...navProps("casestudies", setPage)} className="text-sm transition-colors cursor-pointer" style={navLinkStyle(page === "casestudies")}>Case Studies</a>
+            <a {...navProps("blog", setPage)} className="text-sm transition-colors cursor-pointer" style={navLinkStyle(page === "blog" || page === "blog-post")}>Blog</a>
+            <a {...navProps("contact", setPage)} className="text-sm transition-colors cursor-pointer" style={navLinkStyle(page === "contact")}>Contact</a>
           </nav>
 
           {/* Desktop CTA */}
           <div className="hidden sm:block">
-            <PrimaryBtn onClick={() => setPage("contact")}>Book a Discovery Call</PrimaryBtn>
+            <PrimaryBtn {...navProps("contact", setPage)}>Book a Discovery Call</PrimaryBtn>
           </div>
 
           {/* Mobile hamburger */}
@@ -1133,16 +1226,15 @@ function Header({
                 {mobileCapOpen && (
                   <div className="ml-3 mt-1 mb-2 border-l-2 border-[#58A972]/30 pl-3 flex flex-col gap-0.5">
                     {capItems.map((item) => (
-                      <button
+                      <a
                         key={item.page}
-                        onClick={() => setPage(item.page)}
-                        className={`text-left py-2 px-2 rounded text-sm cursor-pointer transition-colors ${
-                          page === item.page ? "text-[#58A972] font-semibold" : "text-slate-600 hover:text-[#213343]"
-                        }`}
+                        {...navProps(item.page, setPage)}
+                        className={`text-left py-2 px-2 rounded text-sm cursor-pointer transition-colors ${page === item.page ? "text-[#58A972] font-semibold" : "text-slate-600 hover:text-[#213343]"
+                          }`}
                         style={{ fontFamily: "'Poppins', sans-serif" }}
                       >
                         {item.name}
-                      </button>
+                      </a>
                     ))}
                   </div>
                 )}
@@ -1152,17 +1244,17 @@ function Header({
                 { label: "Blog", p: "blog" as Page },
                 { label: "Contact", p: "contact" as Page },
               ].map(({ label, p }) => (
-                <button
+                <a
                   key={p}
-                  onClick={() => setPage(p)}
+                  {...navProps(p, setPage)}
                   className="px-3 py-3 rounded-lg text-sm text-left cursor-pointer transition-colors"
                   style={navLinkStyle(page === p || (p === "blog" && page === "blog-post"))}
                 >
                   {label}
-                </button>
+                </a>
               ))}
               <div className="pt-3 pb-1">
-                <PrimaryBtn onClick={() => setPage("contact")} full>Book a Discovery Call</PrimaryBtn>
+                <PrimaryBtn {...navProps("contact", setPage)} full>Book a Discovery Call</PrimaryBtn>
               </div>
             </nav>
           </div>
@@ -1174,12 +1266,26 @@ function Header({
 
 // ─── Footer ───────────────────────────────────────────────────────────────────
 
+const FOOTER_LINK_PAGE: Record<string, Page> = {
+  PartBase: "partbase",
+  QuoteBase: "quotebase",
+  IntelligenceBase: "intelligencebase",
+  SaphranAI: "saphranai",
+  ScenarioPro: "scenariopro",
+  About: "about",
+  "Case Studies": "casestudies",
+  Blog: "blog",
+  "Startup Partner Program": "startup",
+  "Privacy Policy": "privacypolicy",
+  "Terms of Use": "termsofuse",
+};
+
 function Footer({ setPage }: { setPage: (p: Page) => void }) {
   const cols = [
-    { h: "Platform",  links: ["PartBase", "QuoteBase", "IntelligenceBase", "SaphranAI", "ScenarioPro"] },
-    { h: "Company",   links: ["About", "Case Studies", "Blog"] },
-    { h: "Programs",  links: ["Startup Partner Program"] },
-    { h: "Legal",     links: ["Privacy Policy", "Terms of Use"] },
+    { h: "Platform", links: ["PartBase", "QuoteBase", "IntelligenceBase", "SaphranAI", "ScenarioPro"] },
+    { h: "Company", links: ["About", "Case Studies", "Blog"] },
+    { h: "Programs", links: ["Startup Partner Program"] },
+    { h: "Legal", links: ["Privacy Policy", "Terms of Use"] },
   ];
   return (
     <footer
@@ -1192,12 +1298,12 @@ function Footer({ setPage }: { setPage: (p: Page) => void }) {
       <div className="max-w-[1280px] mx-auto px-6 lg:px-8">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-8 mb-12">
           <div className="col-span-2 md:col-span-1">
-            <button
-              onClick={() => setPage("home")}
+            <a
+              {...navProps("home", setPage)}
               className="flex items-center gap-2 mb-4"
             >
               <img src={logoDarkSrc} alt="Saphran" style={{ height: 24, width: "auto" }} />
-            </button>
+            </a>
             <p
               className="text-xs leading-relaxed max-w-[170px]"
               style={{
@@ -1220,141 +1326,22 @@ function Footer({ setPage }: { setPage: (p: Page) => void }) {
                 {col.h}
               </p>
               <ul className="space-y-2.5">
-                {col.links.map((l) => (
-                  <li key={l}>
-                    {l === "Startup Partner Program" ? (
-                      <button
-                        onClick={() => setPage("startup")}
+                {col.links.map((l) => {
+                  const targetPage = FOOTER_LINK_PAGE[l] || "home";
+                  return (
+                    <li key={l}>
+                      <a
+                        {...navProps(targetPage, setPage)}
                         className="text-xs transition-colors text-left"
                         style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
                         onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
                         onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
                       >
                         {l}
-                      </button>
-                    ) : l === "QuoteBase" ? (
-                      <button
-                        onClick={() => setPage("quotebase")}
-                        className="text-xs transition-colors text-left"
-                        style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
-                      >
-                        {l}
-                      </button>
-                    ) : l === "PartBase" ? (
-                      <button
-                        onClick={() => setPage("partbase")}
-                        className="text-xs transition-colors text-left"
-                        style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
-                      >
-                        {l}
-                      </button>
-
-                    ) : l === "IntelligenceBase" ? (
-                      <button
-                        onClick={() => setPage("intelligencebase")}
-                        className="text-xs transition-colors text-left"
-                        style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
-                      >
-                        {l}
-                      </button>
-                    ) : l === "SaphranAI" ? (
-                      <button
-                        onClick={() => setPage("saphranai")}
-                        className="text-xs transition-colors text-left"
-                        style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
-                      >
-                        {l}
-                      </button>
-                    ) : l === "ScenarioPro" ? (
-                      <button
-                        onClick={() => setPage("scenariopro")}
-                        className="text-xs transition-colors text-left"
-                        style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
-                      >
-                        {l}
-                      </button>
-                    ) : l === "Privacy Policy" ? (
-                      <button
-                        onClick={() => setPage("privacypolicy")}
-                        className="text-xs transition-colors text-left"
-                        style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
-                      >
-                        {l}
-                      </button>
-                    ) : l === "Terms of Use" ? (
-                      <button
-                        onClick={() => setPage("termsofuse")}
-                        className="text-xs transition-colors text-left"
-                        style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
-                      >
-                        {l}
-                      </button>
-                    ) : l === "About" ? (
-                      <button
-                        onClick={() => setPage("about")}
-                        className="text-xs transition-colors text-left"
-                        style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
-                      >
-                        {l}
-                      </button>
-                    ) : l === "Case Studies" ? (
-                      <button
-                        onClick={() => setPage("casestudies")}
-                        className="text-xs transition-colors text-left"
-                        style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
-                      >
-                        {l}
-                      </button>
-                    ) : l === "Blog" ? (
-                      <button
-                        onClick={() => setPage("blog")}
-                        className="text-xs transition-colors text-left"
-                        style={{ color: "rgba(255,255,255,0.40)", fontFamily: "'Poppins', sans-serif" }}
-                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.72)"; }}
-                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.40)"; }}
-                      >
-                        {l}
-                      </button>
-                    ) : (
-                    <a
-                      href="#"
-                      className="text-xs transition-colors"
-                      style={{
-                        color: "rgba(255,255,255,0.40)",
-                        fontFamily: "'Poppins', sans-serif",
-                      }}
-                      onMouseEnter={(e) => {
-                        (e.currentTarget as HTMLElement).style.color =
-                          "rgba(255,255,255,0.72)";
-                      }}
-                      onMouseLeave={(e) => {
-                        (e.currentTarget as HTMLElement).style.color =
-                          "rgba(255,255,255,0.40)";
-                      }}
-                    >
-                      {l}
-                    </a>
-                    )}
-                  </li>
-                ))}
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
@@ -1370,7 +1357,7 @@ function Footer({ setPage }: { setPage: (p: Page) => void }) {
               fontFamily: "'Poppins', sans-serif",
             }}
           >
-            © 2024 Saphran Inc. All rights reserved.
+            © 2026 Saphran Inc. All rights reserved.
           </p>
           <p
             className="text-[11px]"
@@ -1427,10 +1414,10 @@ function CtaBand({ setPage }: { setPage: (p: Page) => void }) {
           costs with confidence and win bids on current numbers.
         </p>
         <div className="flex items-center justify-center gap-4 flex-wrap">
-          <PrimaryBtn onClick={() => setPage("contact")}>
+          <PrimaryBtn {...navProps("contact", setPage)}>
             Book a Discovery Call <ArrowRight size={14} />
           </PrimaryBtn>
-          <OutlineBtn dark onClick={() => setPage("capabilities")}>
+          <OutlineBtn dark {...navProps("capabilities", setPage)}>
             See the Platform
           </OutlineBtn>
         </div>
@@ -1441,25 +1428,9 @@ function CtaBand({ setPage }: { setPage: (p: Page) => void }) {
 
 // ─── FAQ content ──────────────────────────────────────────────────────────────
 
-const homeFaqs = [
-  { q: "What is cost forecasting software for ETO manufacturers?", a: "Cost forecasting software for engineer-to-order manufacturers predicts material, labour, and program costs in volatile markets so sales, finance, and program teams can price bids and manage margin with current data instead of static spreadsheets. Saphran is built specifically for this use case." },
-  { q: "How is Saphran different from spreadsheet-based cost forecasting?", a: "Spreadsheets rely on manually updated, siloed data that goes stale as soon as costs shift. Saphran connects directly to a manufacturer's ERP, PLM, and market data sources to keep cost and margin models current in real time, replacing manual updates with a single always-current source of truth." },
-  { q: "Does Saphran replace our ERP or PLM system?", a: "No. Saphran is designed to sit on top of any existing ERP, CRM, or PLM system (including SAP, Oracle ERP, Salesforce CRM, Aras PLM, QAD, and proprietary internal databases), connecting their data into one decision layer without requiring a system migration or replacement." },
-  { q: "What industries use Saphran?", a: "Saphran is built for engineer-to-order manufacturers, including Tier 1, Tier 2, and Tier 3 automotive suppliers and other complex manufacturing businesses managing volatile input costs, custom program bids, and multi-plant operations." },
-];
-
-const capFaqs = [
-  { q: "What systems does Saphran integrate with?", a: "Saphran connects seamlessly to any ERP, CRM, or PLM system (including SAP, Oracle ERP, Salesforce CRM, Aras PLM, QAD, and custom databases) as well as live market data feeds. Integration does not require changes to existing systems or data migration." },
-  { q: "How does SaphranAI improve forecast accuracy?", a: "SaphranAI analyses historical program cost patterns, current market data, and input cost trends to identify and correct systematic forecast biases. In documented deployments this has improved forecast accuracy by +10% year-over-year." },
-  { q: "Can Saphran handle multi-plant, multi-currency operations?", a: "Yes. Saphran is architected for global ETO manufacturers with operations across multiple plants, geographies, and currencies. The platform supports 20+ countries and handles currency-adjusted cost modelling natively." },
-];
-
-const contactFaqs = [
-  { q: "What happens on the discovery call?", a: "A 30-minute walkthrough of your specific use case: cost forecasting, RFQ response, or margin management. We'll show how Saphran connects to your existing ERP or PLM and what a deployment looks like for your operation." },
-  { q: "Do I need to prepare anything?", a: "No preparation required. It helps to share a rough description of your current cost forecasting process and which systems you run, but we can gather that on the call." },
-  { q: "Is this a sales pitch or a real evaluation?", a: "It's a real evaluation. We don't run generic product demos. Every call is scoped to your manufacturing context. If Saphran isn't the right fit, we'll tell you." },
-  { q: "How long does a Saphran deployment take?", a: "A typical initial deployment (connecting your primary ERP and activating QuoteBase and PartBase) takes 8–12 weeks. Full platform rollout including SaphranAI depends on the number of systems and plants involved." },
-];
+const homeFaqs = HOME_FAQS;
+const capFaqs = CAPABILITIES_FAQS;
+const contactFaqs = CONTACT_FAQS;
 
 // ─── Home Page ────────────────────────────────────────────────────────────────
 
@@ -1538,7 +1509,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
                 Saphran unifies your ERP, PLM, CRM, and MES data into one live decision layer, so every bid, forecast, and pricing call is grounded in current numbers, not last quarter&apos;s spreadsheet.
               </p>
               <div className="flex items-center gap-3 flex-wrap">
-                <PrimaryBtn onClick={() => setPage("contact")}>
+                <PrimaryBtn {...navProps("contact", setPage)}>
                   Book a Discovery Call <ArrowRight size={14} />
                 </PrimaryBtn>
                 <OutlineBtn onClick={() => {
@@ -1569,10 +1540,10 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-200/60">
             {[
-              { to: 10,  pre: "+", suf: "%",  label: "Improvement in forecasting accuracy" },
+              { to: 10, pre: "+", suf: "%", label: "Improvement in forecasting accuracy" },
               { to: 8.2, pre: "$", suf: "M+", label: "In documented freight savings" },
-              { to: 20,  pre: "",  suf: "+",  label: "Countries supported globally" },
-              { to: 46,  pre: "$", suf: "M+", label: "Annual business impact, Tier 1 supplier" },
+              { to: 20, pre: "", suf: "+", label: "Countries supported globally" },
+              { to: 46, pre: "$", suf: "M+", label: "Annual business impact, Tier 1 supplier" },
             ].map((s, i) => (
               <div
                 key={i}
@@ -1668,11 +1639,10 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
                 <button
                   key={i}
                   onClick={() => setActiveHomeTab(i)}
-                  className={`px-4 py-3.5 rounded text-left text-xs font-mono font-bold uppercase tracking-wider transition-all duration-150 border whitespace-nowrap lg:whitespace-normal ${
-                    activeHomeTab === i
+                  className={`px-4 py-3.5 rounded text-left text-xs font-mono font-bold uppercase tracking-wider transition-all duration-150 border whitespace-nowrap lg:whitespace-normal ${activeHomeTab === i
                       ? "bg-[#2d4356] border-emerald-500/30 text-white shadow-sm"
                       : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
-                  }`}
+                    }`}
                 >
                   {name}
                 </button>
@@ -1690,7 +1660,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
                       style={{ background: "rgba(196,71,58,0.10)", border: "1px solid rgba(196,71,58,0.22)" }}
                     >
                       <svg width="7" height="7" viewBox="0 0 7 7" fill="none">
-                        <path d="M1 1l5 5M6 1L1 6" stroke="#C4473A" strokeWidth="1.4" strokeLinecap="round"/>
+                        <path d="M1 1l5 5M6 1L1 6" stroke="#C4473A" strokeWidth="1.4" strokeLinecap="round" />
                       </svg>
                     </div>
                     <span className="font-bold text-[10px] uppercase tracking-wider font-mono">The Trap</span>
@@ -1862,9 +1832,8 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
         <section key={i} className="py-24" style={{ background: row.bg }}>
           <div className="max-w-[1280px] mx-auto px-6 lg:px-8">
             <div
-              className={`grid md:grid-cols-2 gap-12 lg:gap-16 items-center ${
-                row.flip ? "md:[&>div:first-child]:order-2" : ""
-              }`}
+              className={`grid md:grid-cols-2 gap-12 lg:gap-16 items-center ${row.flip ? "md:[&>div:first-child]:order-2" : ""
+                }`}
             >
               <div>
                 <Eyebrow>{row.eyebrow}</Eyebrow>
@@ -1885,7 +1854,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
                 >
                   {row.body}
                 </p>
-                <OutlineBtn onClick={() => setPage((row.page as Page) || "capabilities")}>
+                <OutlineBtn {...navProps((row.page as Page) || "capabilities", setPage)}>
                   {row.ctaText || "Learn more"} <ArrowRight size={13} />
                 </OutlineBtn>
               </div>
@@ -1923,9 +1892,9 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 {[
-                  { to: 8.2, pre: "$", suf: "M",  label: "Freight cost savings" },
-                  { to: 10,  pre: "+", suf: "%",  label: "Forecast accuracy improvement" },
-                  { to: 46,  pre: "$", suf: "M+", label: "Total annual impact" },
+                  { to: 8.2, pre: "$", suf: "M", label: "Freight cost savings" },
+                  { to: 10, pre: "+", suf: "%", label: "Forecast accuracy improvement" },
+                  { to: 46, pre: "$", suf: "M+", label: "Total annual impact" },
                 ].map((s, i) => (
                   <div
                     key={i}
@@ -1951,12 +1920,12 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
                 ))}
               </div>
               <div className="mt-8 pt-6 border-t border-slate-200/60">
-                <button
-                  onClick={() => setPage("casestudies")}
+                <a
+                  {...navProps("casestudies", setPage)}
                   className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800 underline underline-offset-4 decoration-emerald-500/40 hover:decoration-emerald-600 transition-all cursor-pointer font-sans"
                 >
                   Read full case study <ArrowRight size={14} />
-                </button>
+                </a>
               </div>
             </div>
           </div>
@@ -2130,11 +2099,11 @@ function CapabilitiesPage({ setPage }: { setPage: (p: Page) => void }) {
             style={{ background: "rgba(33,51,67,0.08)" }}
           >
             {[
-              { name: "PartBase",          desc: "Single reliable source for component costs across programs and plants.", page: "partbase" },
-              { name: "QuoteBase",         desc: "Generate cost and margin models during RFQ response, in days not weeks.", page: "quotebase" },
-              { name: "IntelligenceBase",  desc: "Executive-ready dashboards, alerts, and margin visibility across the business.", page: "intelligencebase" },
-              { name: "SaphranAI",         desc: "AI-driven forecasting and bias correction using historical program data.", page: "saphranai" },
-              { name: "ScenarioPro",       desc: "Run rapid what-if cost and margin scenarios before committing to any bid.", page: "scenariopro" },
+              { name: "PartBase", desc: "Single reliable source for component costs across programs and plants.", page: "partbase" },
+              { name: "QuoteBase", desc: "Generate cost and margin models during RFQ response, in days not weeks.", page: "quotebase" },
+              { name: "IntelligenceBase", desc: "Executive-ready dashboards, alerts, and margin visibility across the business.", page: "intelligencebase" },
+              { name: "SaphranAI", desc: "AI-driven forecasting and bias correction using historical program data.", page: "saphranai" },
+              { name: "ScenarioPro", desc: "Run rapid what-if cost and margin scenarios before committing to any bid.", page: "scenariopro" },
             ].map((m, i) => (
               <div key={i} className="bg-white p-6 flex flex-col justify-between min-h-[200px]">
                 <div>
@@ -2156,13 +2125,13 @@ function CapabilitiesPage({ setPage }: { setPage: (p: Page) => void }) {
                   </p>
                 </div>
                 <div className="mt-5">
-                  <button
-                    onClick={() => setPage(m.page as Page)}
+                  <a
+                    {...navProps(m.page as Page, setPage)}
                     className="inline-flex items-center gap-1 text-[11px] font-bold transition-colors uppercase tracking-wider font-mono hover:underline"
                     style={{ color: GREEN }}
                   >
                     Learn More <ArrowRight size={10} />
-                  </button>
+                  </a>
                 </div>
               </div>
             ))}
@@ -2189,12 +2158,12 @@ function CapabilitiesPage({ setPage }: { setPage: (p: Page) => void }) {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {[
-                { icon: <BarChart2 size={15} />, name: "Scenario Analysis",     desc: "Run multiple cost and pricing scenarios side-by-side before any commitment." },
-                { icon: <TrendingUp size={15} />, name: "Margin Forecasts",     desc: "Real-time margin visibility across programs, plants, and geographies." },
-                { icon: <Cpu size={15} />,        name: "Cost Simulations",     desc: "Model input cost changes (steel, freight, labour) against live program margins." },
-                { icon: <Layers size={15} />,     name: "Executive Dashboards", desc: "Board-ready views of margin health, forecast accuracy, and RFQ pipeline." },
-                { icon: <Shield size={15} />,     name: "Alerts",               desc: "Automatic flags when cost variances exceed defined margin thresholds." },
-                { icon: <Globe2 size={15} />,     name: "Global Operations",    desc: "Multi-plant, multi-currency cost management across 20+ countries." },
+                { icon: <BarChart2 size={15} />, name: "Scenario Analysis", desc: "Run multiple cost and pricing scenarios side-by-side before any commitment." },
+                { icon: <TrendingUp size={15} />, name: "Margin Forecasts", desc: "Real-time margin visibility across programs, plants, and geographies." },
+                { icon: <Cpu size={15} />, name: "Cost Simulations", desc: "Model input cost changes (steel, freight, labour) against live program margins." },
+                { icon: <Layers size={15} />, name: "Executive Dashboards", desc: "Board-ready views of margin health, forecast accuracy, and RFQ pipeline." },
+                { icon: <Shield size={15} />, name: "Alerts", desc: "Automatic flags when cost variances exceed defined margin thresholds." },
+                { icon: <Globe2 size={15} />, name: "Global Operations", desc: "Multi-plant, multi-currency cost management across 20+ countries." },
               ].map((o, i) => (
                 <div
                   key={i}
@@ -2286,10 +2255,10 @@ function CapabilitiesPage({ setPage }: { setPage: (p: Page) => void }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               {[
-                { to: 10,   pre: "+", suf: "%",  label: "Improvement in forecast accuracy" },
-                { to: 8.2,  pre: "$", suf: "M+", label: "Documented freight savings" },
-                { to: 94.7, pre: "",  suf: "%",  label: "Model accuracy in pilot deployment" },
-                { to: 2,    pre: "<", suf: "d",  label: "Average RFQ response with SaphranAI" },
+                { to: 10, pre: "+", suf: "%", label: "Improvement in forecast accuracy" },
+                { to: 8.2, pre: "$", suf: "M+", label: "Documented freight savings" },
+                { to: 94.7, pre: "", suf: "%", label: "Model accuracy in pilot deployment" },
+                { to: 2, pre: "<", suf: "d", label: "Average RFQ response with SaphranAI" },
               ].map((s, i) => (
                 <div
                   key={i}
@@ -2344,9 +2313,9 @@ function CapabilitiesPage({ setPage }: { setPage: (p: Page) => void }) {
             <div>
               <div className="grid grid-cols-3 gap-6 mb-10">
                 {[
-                  { to: 8.2, pre: "$", suf: "M",  label: "Freight cost savings" },
-                  { to: 10,  pre: "+", suf: "%",  label: "Forecast accuracy improvement" },
-                  { to: 46,  pre: "$", suf: "M+", label: "Total annual impact" },
+                  { to: 8.2, pre: "$", suf: "M", label: "Freight cost savings" },
+                  { to: 10, pre: "+", suf: "%", label: "Forecast accuracy improvement" },
+                  { to: 46, pre: "$", suf: "M+", label: "Total annual impact" },
                 ].map((s, i) => (
                   <div
                     key={i}
@@ -2374,8 +2343,8 @@ function CapabilitiesPage({ setPage }: { setPage: (p: Page) => void }) {
               <div className="grid md:grid-cols-3 gap-6">
                 {[
                   { tag: "Challenge", text: "Managing program costs across disconnected spreadsheets and siloed ERP data, with no unified view of margin across plants and geographies." },
-                  { tag: "Solution",  text: "Deployed Saphran's full platform (PartBase, QuoteBase, IntelligenceBase, and ScenarioPro), connecting SAP and Oracle into a single decision layer." },
-                  { tag: "Impact",    text: "$46M+ annual business impact including $8.2M in documented freight savings and +10% forecast accuracy improvement." },
+                  { tag: "Solution", text: "Deployed Saphran's full platform (PartBase, QuoteBase, IntelligenceBase, and ScenarioPro), connecting SAP and Oracle into a single decision layer." },
+                  { tag: "Impact", text: "$46M+ annual business impact including $8.2M in documented freight savings and +10% forecast accuracy improvement." },
                 ].map((c, i) => (
                   <div key={i}>
                     <p
@@ -2559,7 +2528,7 @@ function DiscoveryCallForm({ dark = false }: { dark?: boolean }) {
           </h2>
           <div className="grid grid-cols-2 gap-3">
             {[
-              { label: "Name",       key: "name",  placeholder: "Alex Chen",        type: "text"  },
+              { label: "Name", key: "name", placeholder: "Alex Chen", type: "text" },
               { label: "Work Email", key: "email", placeholder: "alex@company.com", type: "email" },
             ].map((f) => (
               <div key={f.key}>
@@ -2595,7 +2564,7 @@ function DiscoveryCallForm({ dark = false }: { dark?: boolean }) {
           </div>
           {[
             { label: "Company", key: "company", placeholder: "Acme Manufacturing" },
-            { label: "Role",    key: "role",    placeholder: "VP Finance, Director of Planning…" },
+            { label: "Role", key: "role", placeholder: "VP Finance, Director of Planning…" },
           ].map((f) => (
             <div key={f.key}>
               <label
@@ -2787,11 +2756,11 @@ function ContactPage({ setPage }: { setPage: (p: Page) => void }) {
 
 function StartupPage({ setPage }: { setPage: (p: Page) => void }) {
   const eligibility = [
-    { label: "Funding Stage",       value: "Series A or beyond (minimum $5M raised)" },
-    { label: "Revenue Range",       value: "$5M – $40M annual revenue" },
-    { label: "Business Model",      value: "Engineer-to-Order or complex configure-to-order manufacturer" },
-    { label: "Current Stack",       value: "Spreadsheets or lightweight point tools, no entrenched ERP quoting module" },
-    { label: "Growth Trajectory",   value: "Headcount or revenue expanding year-over-year" },
+    { label: "Funding Stage", value: "Series A or beyond (minimum $5M raised)" },
+    { label: "Revenue Range", value: "$5M – $40M annual revenue" },
+    { label: "Business Model", value: "Engineer-to-Order or complex configure-to-order manufacturer" },
+    { label: "Current Stack", value: "Spreadsheets or lightweight point tools, no entrenched ERP quoting module" },
+    { label: "Growth Trajectory", value: "Headcount or revenue expanding year-over-year" },
   ];
 
   const whatYouGet = [
@@ -2838,10 +2807,10 @@ function StartupPage({ setPage }: { setPage: (p: Page) => void }) {
   ];
 
   const impactItems = [
-    { area: "Margin Visibility",         detail: "Earlier detection of margin erosion",               range: "$200K–$400K potential annual savings" },
-    { area: "Forecast Accuracy",         detail: "Reduced freight and excess inventory",              range: "$100K–$200K potential savings" },
-    { area: "Eng. Change Recovery",      detail: "Improved cost recovery on design changes",          range: "$75K–$150K impact" },
-    { area: "Faster Scenario Response",  detail: "Faster response to cost & volume shocks",           range: "$75K–$150K impact" },
+    { area: "Margin Visibility", detail: "Earlier detection of margin erosion", range: "$200K–$400K potential annual savings" },
+    { area: "Forecast Accuracy", detail: "Reduced freight and excess inventory", range: "$100K–$200K potential savings" },
+    { area: "Eng. Change Recovery", detail: "Improved cost recovery on design changes", range: "$75K–$150K impact" },
+    { area: "Faster Scenario Response", detail: "Faster response to cost & volume shocks", range: "$75K–$150K impact" },
   ];
 
   const timeline = [
@@ -2887,7 +2856,7 @@ function StartupPage({ setPage }: { setPage: (p: Page) => void }) {
                 Purpose-built for Series A+ manufacturers between $5M and $40M in revenue: the moment when spreadsheet-era quoting stops scaling and the first bad contract can slip through undetected.
               </p>
               <div className="flex items-center gap-3 flex-wrap">
-                <OutlineBtn onClick={() => setPage("capabilities")}>
+                <OutlineBtn {...navProps("capabilities", setPage)}>
                   See the Platform
                 </OutlineBtn>
               </div>
@@ -2957,7 +2926,7 @@ function StartupPage({ setPage }: { setPage: (p: Page) => void }) {
                       <div className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
                         style={{ background: "rgba(196,71,58,0.10)", border: "1px solid rgba(196,71,58,0.22)" }}>
                         <svg width="6" height="6" viewBox="0 0 6 6" fill="none">
-                          <path d="M1 1l4 4M5 1L1 5" stroke="#C4473A" strokeWidth="1.4" strokeLinecap="round"/>
+                          <path d="M1 1l4 4M5 1L1 5" stroke="#C4473A" strokeWidth="1.4" strokeLinecap="round" />
                         </svg>
                       </div>
                       <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#C4473A", fontFamily: "'Poppins', sans-serif" }}>{c.problem}</p>
@@ -3156,10 +3125,10 @@ function StartupPage({ setPage }: { setPage: (p: Page) => void }) {
               {" "}· Ami Trivedi, Director of Sales
             </p>
             <div className="flex gap-3 flex-wrap">
-              <PrimaryBtn onClick={() => setPage("contact")}>
+              <PrimaryBtn {...navProps("contact", setPage)}>
                 Apply for the Program <ArrowRight size={14} />
               </PrimaryBtn>
-              <OutlineBtn dark onClick={() => setPage("capabilities")}>
+              <OutlineBtn dark {...navProps("capabilities", setPage)}>
                 See the Platform
               </OutlineBtn>
             </div>
@@ -3302,13 +3271,13 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
               </div>
               <span className="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded font-mono">OPP_ID: 68661</span>
             </div>
-            
+
             <div className="space-y-4">
               <div>
                 <label className="block text-[10px] uppercase text-slate-400 tracking-wider mb-1 font-semibold">Description of Change</label>
                 <div className="bg-slate-800 border border-slate-700 px-3 py-1.5 rounded text-slate-200">Bumper - Land Rover (Modification)</div>
               </div>
-              
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] uppercase text-slate-400 tracking-wider mb-1 font-semibold">Business Status</label>
@@ -3322,7 +3291,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   <div className="bg-slate-800 border border-slate-700 px-3 py-1.5 rounded text-slate-200">Jaguar Land Rover</div>
                 </div>
               </div>
-              
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] uppercase text-slate-400 tracking-wider mb-1 font-semibold">Customer Part Number</label>
@@ -3333,7 +3302,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   <div className="bg-slate-800 border border-slate-700 px-3 py-1.5 rounded text-slate-200 font-mono">120192823</div>
                 </div>
               </div>
-              
+
               <div className="border border-emerald-500/20 bg-emerald-500/5 p-3 rounded flex items-start gap-2.5">
                 <Check size={16} className="text-emerald-400 shrink-0 mt-0.5" />
                 <div>
@@ -3351,7 +3320,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
               <span className="font-semibold text-slate-200">BOM &amp; Routing Explorer</span>
               <span className="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded font-mono">Part P-4398</span>
             </div>
-            
+
             <div className="mb-4">
               <span className="block text-[10px] uppercase text-slate-400 tracking-wider mb-2 font-semibold">Indented Bill of Material</span>
               <div className="border border-slate-700 rounded overflow-hidden">
@@ -3387,7 +3356,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 </table>
               </div>
             </div>
-            
+
             <div className="bg-slate-800/50 p-3 rounded border border-slate-700">
               <span className="block text-[9px] uppercase text-slate-400 tracking-wider mb-2 font-semibold">Active Version Configurations</span>
               <div className="space-y-1.5">
@@ -3410,7 +3379,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
               <span className="font-semibold text-slate-200">Mfg Routing &amp; Assets</span>
               <span className="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded font-mono">Plant: Brazil</span>
             </div>
-            
+
             <div className="space-y-4">
               <div className="border border-slate-700 rounded overflow-hidden">
                 <table className="w-full text-left font-mono">
@@ -3444,7 +3413,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   </tbody>
                 </table>
               </div>
-              
+
               <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-400 bg-slate-900/50 p-2.5 rounded font-mono border border-slate-800">
                 <div>Cycle Time: <span className="text-slate-200">3.00 mins</span></div>
                 <div>Labor Rate: <span className="text-slate-200">$22.50 / hr</span></div>
@@ -3461,7 +3430,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
               <span className="font-semibold text-slate-200">Material Cost Database</span>
               <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded font-mono">Buy-side Active</span>
             </div>
-            
+
             <div className="space-y-4">
               <div className="space-y-2">
                 <div className="p-2.5 bg-slate-800/80 rounded border border-slate-700 flex items-center justify-between">
@@ -3471,7 +3440,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   </div>
                   <span className="text-[10px] text-orange-400 bg-orange-500/10 border border-orange-500/20 px-2 py-0.5 rounded font-mono">INITIATED</span>
                 </div>
-                
+
                 <div className="p-2.5 bg-slate-800/80 rounded border border-slate-700 flex items-center justify-between">
                   <div>
                     <p className="font-semibold text-slate-200">ABS 25% recycled</p>
@@ -3479,7 +3448,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   </div>
                   <span className="font-mono text-emerald-400">$2.120 / lb</span>
                 </div>
-                
+
                 <div className="p-2.5 bg-slate-800/80 rounded border border-slate-700 flex items-center justify-between">
                   <div>
                     <p className="font-semibold text-slate-200">ABS Resin (MAGNUM)</p>
@@ -3488,7 +3457,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   <span className="font-mono text-emerald-400">$2.300 / lb</span>
                 </div>
               </div>
-              
+
               <button className="w-full border border-dashed border-slate-600 hover:border-emerald-500 py-2 rounded text-center text-slate-400 hover:text-emerald-400 transition-colors text-[11px] font-semibold">
                 + ADD NEW SUPPLIER BID
               </button>
@@ -3502,7 +3471,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
               <span className="font-semibold text-slate-200">Tooling Cost Analysis</span>
               <span className="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded font-mono">Process Tooling</span>
             </div>
-            
+
             <div className="space-y-4">
               <div className="border border-slate-700 rounded overflow-hidden">
                 <table className="w-full text-left font-mono">
@@ -3536,7 +3505,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   </tbody>
                 </table>
               </div>
-              
+
               <p className="text-[10px] text-slate-400 italic">Amortized values automatically divide across program volumes to calculate unit markups.</p>
             </div>
           </div>
@@ -3548,7 +3517,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
               <span className="font-semibold text-slate-200">Global Financial Parameters</span>
               <span className="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded font-mono">Admin Console</span>
             </div>
-            
+
             <div className="space-y-3 font-mono text-[11px]">
               <div className="flex justify-between items-center bg-slate-800 p-2 rounded border border-slate-700">
                 <span className="text-slate-350">Amortization Period</span>
@@ -3557,7 +3526,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   <span className="text-slate-450 text-[9px]">/ years</span>
                 </div>
               </div>
-              
+
               <div className="flex justify-between items-center bg-slate-800 p-2 rounded border border-slate-700">
                 <span className="text-slate-350">Fringe Benefits Rate</span>
                 <div className="flex items-center gap-1.5">
@@ -3565,7 +3534,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   <span className="text-slate-450 text-[9px]">/ emp</span>
                 </div>
               </div>
-              
+
               <div className="flex justify-between items-center bg-slate-800 p-2 rounded border border-slate-700">
                 <span className="text-slate-350">Indirect Labor Burden</span>
                 <div className="flex items-center gap-1.5">
@@ -3573,7 +3542,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   <span className="text-slate-450 text-[9px]">%</span>
                 </div>
               </div>
-              
+
               <div className="flex justify-between items-center bg-slate-800 p-2 rounded border border-slate-700">
                 <span className="text-slate-350">Blanking Time Standard</span>
                 <div className="flex items-center gap-1.5">
@@ -3591,7 +3560,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
               <span className="font-semibold text-slate-200">Margin &amp; Business Case</span>
               <span className="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded font-mono">NPV Projection</span>
             </div>
-            
+
             <div className="space-y-4">
               <div className="space-y-1.5 text-[11px] font-mono">
                 <div className="flex justify-between">
@@ -3607,7 +3576,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   <span>USD 428.06562</span>
                 </div>
               </div>
-              
+
               <div className="bg-slate-900/50 p-2.5 rounded border border-slate-800 text-[10px] font-mono">
                 <span className="block text-[8px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">Financial Projections</span>
                 <div className="grid grid-cols-2 gap-2 mt-1">
@@ -3640,7 +3609,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
           style={{ right: "-8%", top: "50%", transform: "translateY(-50%)", opacity: 0.055 }}>
           <SwirlMark size={480} color={GREEN} className="animate-spin" style={{ animationDuration: "32s" }} />
         </div>
-        
+
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8 relative">
           <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 items-center">
             <div>
@@ -3654,12 +3623,12 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 }}>
                 QuoteBase™
               </h1>
-              
+
               <p className="text-lg font-semibold leading-snug mb-5"
                 style={{ color: INK, fontFamily: "'Poppins', sans-serif" }}>
                 Accurate &amp; Efficient Costing &amp; Quoting, Integrated Directly in Your Rolling Business Plan.
               </p>
-              
+
               <p className="text-[15px] leading-relaxed mb-8"
                 style={{ color: SLATE, fontFamily: "'Poppins', sans-serif" }}>
                 Say goodbye to disconnected spreadsheets. QuoteBase is Saphran's enterprise-class costing and quoting solution, specifically designed for Tier 1, Tier 2, and Tier 3 suppliers and ETO manufacturers. Speed up RFQ response, eliminate costing and pricing errors, and connect every quote directly to your business plan.
@@ -3674,7 +3643,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   – Custom Fastener Supplier
                 </span>
               </div>
-              
+
               <div className="flex gap-3 flex-wrap">
                 <OutlineBtn onClick={scrollToWorkflow}>
                   Explore Quoting Workflow
@@ -3716,7 +3685,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   <AlertCircle size={18} />
                   <span className="font-bold text-xs uppercase tracking-wider">THE COMPOUNDING RISK MATRIX</span>
                 </div>
-                
+
                 <h3 className="font-bold text-xl mb-6 text-slate-100" style={{ fontFamily: "'Poppins', sans-serif" }}>
                   The Hidden Cost of Spreadsheet Quoting
                 </h3>
@@ -3767,11 +3736,11 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   <Sparkles size={18} />
                   <span className="font-bold text-xs uppercase tracking-wider">THE SAPHRAN RESOLUTION</span>
                 </div>
-                
+
                 <h3 className="font-bold text-xl mb-4 text-slate-900" style={{ fontFamily: "'Poppins', sans-serif" }}>
                   QuoteBase™ Database-Driven Quoting
                 </h3>
-                
+
                 <p className="text-[13.5px] leading-relaxed text-slate-600 mb-8" style={{ fontFamily: "'Poppins', sans-serif" }}>
                   QuoteBase replaces spreadsheet quoting with an automated, database-driven workflow. It accommodates your existing costing formulas while enforcing enterprise controls.
                 </p>
@@ -3845,11 +3814,10 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 <button
                   key={role.id}
                   onClick={() => setActiveTab(role.id)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded text-left text-xs font-semibold uppercase tracking-wider font-mono whitespace-nowrap transition-all duration-150 ${
-                    activeTab === role.id 
-                      ? "bg-[#2d4356] border-l-4 text-white" 
+                  className={`flex items-center gap-3 px-4 py-3 rounded text-left text-xs font-semibold uppercase tracking-wider font-mono whitespace-nowrap transition-all duration-150 ${activeTab === role.id
+                      ? "bg-[#2d4356] border-l-4 text-white"
                       : "text-slate-400 hover:text-white hover:bg-white/5"
-                  }`}
+                    }`}
                   style={activeTab === role.id ? { borderLeftColor: GREEN } : {}}
                 >
                   <span style={{ color: activeTab === role.id ? GREEN_TINT : "inherit" }}>
@@ -3867,11 +3835,11 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 <span className="text-[10px] font-mono uppercase tracking-widest" style={{ color: GREEN_TINT }}>
                   {currentRole.title}
                 </span>
-                
+
                 <h3 className="font-bold text-lg mb-3 mt-1" style={{ fontFamily: "'Poppins', sans-serif" }}>
                   {currentRole.tagline}
                 </h3>
-                
+
                 <p className="text-[13px] leading-relaxed mb-6" style={{ color: "rgba(255,255,255,0.52)", fontFamily: "'Poppins', sans-serif" }}>
                   {currentRole.description}
                 </p>
@@ -3904,7 +3872,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
       <section className="py-24 bg-white">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-            
+
             {/* Features list */}
             <div className="lg:col-span-7 space-y-12">
               <div>
@@ -3964,7 +3932,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
               <h3 className="font-bold text-xl mt-1 mb-4 text-slate-900" style={{ fontFamily: "'Poppins', sans-serif" }}>
                 Fast Payback &amp; High ROI
               </h3>
-              
+
               <p className="text-[13px] leading-relaxed text-slate-600 mb-6" style={{ fontFamily: "'Poppins', sans-serif" }}>
                 The Saphran value proposition is based on one clear fact: <strong>our solution is designed to save you money, quickly.</strong>
               </p>
@@ -4013,7 +3981,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
       <section className="py-24" style={{ background: BONE, borderTop: "1px solid rgba(33,51,67,0.07)" }}>
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8">
           <div className="grid md:grid-cols-2 gap-12 items-center">
-            
+
             <div>
               <Eyebrow>Decision Outputs</Eyebrow>
               <h2 className="font-medium leading-[1.22] mb-6 text-slate-900"
@@ -4025,7 +3993,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 }}>
                 Real-Time Bump Reports &amp; Margin Tracking
               </h2>
-              
+
               <p className="text-[14px] leading-relaxed text-slate-650 mb-6" style={{ fontFamily: "'Poppins', sans-serif" }}>
                 Eliminate manual data entry to track margins. Saphran automates tracking of changes and financial effect, compiling the detailed <strong>BUMP Report</strong>. See instant business case and margin change details for every single part or opportunity.
               </p>
@@ -4051,7 +4019,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 </div>
                 <span className="text-[9px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded font-mono">Part No: 120192823</span>
               </div>
-              
+
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4 font-mono text-[11px] bg-slate-900/40 p-3 rounded border border-slate-700">
                   <div>
@@ -4090,7 +4058,7 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
                     </tbody>
                   </table>
                 </div>
-                
+
                 <p className="text-[10px] text-slate-400 italic">Margin walks show exact dates when material rates, wages, or tooling costs shifted quote viability.</p>
               </div>
             </div>
@@ -4118,10 +4086,10 @@ function QuoteBasePage({ setPage }: { setPage: (p: Page) => void }) {
               Ready to replace spreadsheets, speed up RFQ cycles by up to 90%, and manage product margins in real time? Book a discovery call today to see QuoteBase in action.
             </p>
             <div className="flex gap-3 flex-wrap">
-              <PrimaryBtn onClick={() => setPage("contact")}>
+              <PrimaryBtn {...navProps("contact", setPage)}>
                 Book a Discovery Call <ArrowRight size={14} />
               </PrimaryBtn>
-              <OutlineBtn dark onClick={() => setPage("capabilities")}>
+              <OutlineBtn dark {...navProps("capabilities", setPage)}>
                 See All Modules
               </OutlineBtn>
             </div>
@@ -4196,7 +4164,7 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
           style={{ right: "-8%", top: "50%", transform: "translateY(-50%)", opacity: 0.055 }}>
           <SwirlMark size={480} color={GREEN} className="animate-spin" style={{ animationDuration: "32s" }} />
         </div>
-        
+
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8 relative">
           <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 items-center">
             <div>
@@ -4210,12 +4178,12 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 }}>
                 PartBase™
               </h1>
-              
+
               <p className="text-lg font-semibold leading-snug mb-5"
                 style={{ color: INK, fontFamily: "'Poppins', sans-serif" }}>
                 Active Commercial Management System &amp; Rolling Business Plan.
               </p>
-              
+
               <p className="text-[15px] leading-relaxed mb-8 text-slate-650"
                 style={{ color: SLATE, fontFamily: "'Poppins', sans-serif" }}>
                 Saphran PartBase is the industry's leading active commercial management system. Seamlessly merge external market intelligence (market forecast subscription data) and internal cost structure records into one live, dynamic rolling forecast. Optimize profitability, run instant risk simulations, and make strategic decisions based on accurate data.
@@ -4230,7 +4198,7 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   – Mid-Size Supplier
                 </span>
               </div>
-              
+
               <div className="flex gap-3 flex-wrap">
                 <OutlineBtn onClick={scrollToProductivity}>
                   Compare Productivity Gains
@@ -4271,7 +4239,7 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 <AlertCircle size={20} />
                 <span className="font-bold text-xs uppercase tracking-wider">THE TRADITIONAL 9-MONTH SNAPSHOT</span>
               </div>
-              
+
               <p className="text-sm leading-relaxed text-slate-600 mb-6" style={{ fontFamily: "'Poppins', sans-serif" }}>
                 Automotive suppliers traditionally spend three to nine months of the year manually preparing a &quot;snapshot&quot; of future opportunities.
               </p>
@@ -4314,7 +4282,7 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 <Sparkles size={20} />
                 <span className="font-bold text-xs uppercase tracking-wider">THE PARTBASE LIVING FORECAST</span>
               </div>
-              
+
               <p className="text-sm leading-relaxed text-slate-600 mb-6" style={{ fontFamily: "'Poppins', sans-serif" }}>
                 PartBase integrates external market datasets and internal records into an always-current rolling forecast.
               </p>
@@ -4358,7 +4326,7 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
       <section ref={productivityRef} className="py-24 bg-white">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1.8fr] gap-12 items-center">
-            
+
             {/* Left text description */}
             <div>
               <Eyebrow>Productivity Comparison</Eyebrow>
@@ -4396,7 +4364,7 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
               <span className="block text-[10px] uppercase font-mono tracking-widest text-slate-400 mb-6 text-center">
                 Time required to update book of business volumes
               </span>
-              
+
               <div className="flex justify-around items-end h-64 gap-8 pb-6 border-b border-slate-300 relative">
                 {/* 80 hours bar */}
                 <div className="flex flex-col items-center w-full max-w-[120px]">
@@ -4434,7 +4402,7 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
       <section className="py-24 text-white" style={{ background: INK }}>
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_1.9fr] gap-12 items-center">
-            
+
             {/* Description of change flags */}
             <div>
               <Eyebrow dark>Data Accuracy &amp; Flags</Eyebrow>
@@ -4458,7 +4426,7 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   </div>
                   <p className="text-xs text-slate-400 mt-1">Indicates a previously assigned program has been dropped from the market forecast subscription database. Alerts account managers immediately.</p>
                 </div>
-                
+
                 <div className="p-3 bg-emerald-50/50 border border-emerald-100 rounded">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-emerald-800">Similar Program (Green Plus)</span>
@@ -4475,7 +4443,7 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 <span>SAPHRAN PartBase FORECAST MANAGER</span>
                 <span>Role: Forecast Planner</span>
               </div>
-              
+
               <div className="space-y-5">
                 {/* Table 1: Reference Forecasts */}
                 <div>
@@ -4559,7 +4527,7 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
       <section className="py-24 bg-white">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1.8fr] gap-12 items-center">
-            
+
             {/* Selector panel */}
             <div>
               <Eyebrow>What-If Analysis</Eyebrow>
@@ -4586,11 +4554,10 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   <button
                     key={s.id}
                     onClick={() => setActiveScenario(s.id)}
-                    className={`w-full text-left p-3.5 rounded-lg border transition-all duration-150 flex items-center justify-between ${
-                      activeScenario === s.id 
-                        ? "bg-[#f4f7f6] border-[#58A972] shadow-sm" 
+                    className={`w-full text-left p-3.5 rounded-lg border transition-all duration-150 flex items-center justify-between ${activeScenario === s.id
+                        ? "bg-[#f4f7f6] border-[#58A972] shadow-sm"
                         : "bg-white border-slate-200 hover:bg-slate-50"
-                    }`}
+                      }`}
                   >
                     <div>
                       <span className="block text-xs font-bold text-slate-800">{s.name}</span>
@@ -4607,11 +4574,11 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
               <span className="text-[10px] font-mono uppercase tracking-widest" style={{ color: GREEN_TINT }}>
                 Active Scenario Projection
               </span>
-              
+
               <h3 className="font-bold text-xl mb-3 mt-1 text-slate-100" style={{ fontFamily: "'Poppins', sans-serif" }}>
                 {currentScen.title}
               </h3>
-              
+
               <p className="text-[13px] leading-relaxed text-slate-350 mb-6" style={{ fontFamily: "'Poppins', sans-serif" }}>
                 {currentScen.desc}
               </p>
@@ -4735,10 +4702,10 @@ function PartBasePage({ setPage }: { setPage: (p: Page) => void }) {
               Ready to replace manual snapshot forecasts, reduce update times by 99%, and simulate alternative scenarios? Book a discovery call today to see Saphran PartBase in action.
             </p>
             <div className="flex gap-3 flex-wrap">
-              <PrimaryBtn onClick={() => setPage("contact")}>
+              <PrimaryBtn {...navProps("contact", setPage)}>
                 Book a Discovery Call <ArrowRight size={14} />
               </PrimaryBtn>
-              <OutlineBtn dark onClick={() => setPage("capabilities")}>
+              <OutlineBtn dark {...navProps("capabilities", setPage)}>
                 Explore Capabilities
               </OutlineBtn>
             </div>
@@ -4805,7 +4772,7 @@ function IntelligenceBasePage({ setPage }: { setPage: (p: Page) => void }) {
           style={{ right: "-8%", top: "50%", transform: "translateY(-50%)", opacity: 0.055 }}>
           <SwirlMark size={480} color={GREEN} className="animate-spin" style={{ animationDuration: "32s" }} />
         </div>
-        
+
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8 relative">
           <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 items-center">
             <div>
@@ -4819,12 +4786,12 @@ function IntelligenceBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 }}>
                 IntelligenceBase™
               </h1>
-              
+
               <p className="text-lg font-semibold leading-snug mb-5"
                 style={{ color: INK, fontFamily: "'Poppins', sans-serif" }}>
                 Active Analytics Framework &amp; Pre-Calculated Data Cube.
               </p>
-              
+
               <p className="text-[15px] leading-relaxed mb-8 text-slate-650"
                 style={{ color: SLATE, fontFamily: "'Poppins', sans-serif" }}>
                 Transition from passive Excel sheets to active business intelligence. Saphran IntelligenceBase is an analytics framework that includes a calculated data warehouse, analytics cube, and a Microsoft Excel pivot user interface. Refreshed daily from the central Saphran database, it provides instant access to calculated volume, revenue, and sales-per-vehicle metrics across your entire operations.
@@ -4839,7 +4806,7 @@ function IntelligenceBasePage({ setPage }: { setPage: (p: Page) => void }) {
                   – Global Sales Analyst, Tier 1 Supplier
                 </span>
               </div>
-              
+
               <div className="flex gap-3 flex-wrap">
                 <OutlineBtn onClick={scrollToCube}>
                   Explore the Data Cube
@@ -4973,11 +4940,10 @@ function IntelligenceBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 <button
                   key={dim.id}
                   onClick={() => setActiveCubeDimension(dim.id)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded text-left text-xs font-semibold uppercase tracking-wider font-mono whitespace-nowrap transition-all duration-150 ${
-                    activeCubeDimension === dim.id 
-                      ? "bg-[#2d4356] border-l-4 text-white" 
+                  className={`flex items-center gap-3 px-4 py-3 rounded text-left text-xs font-semibold uppercase tracking-wider font-mono whitespace-nowrap transition-all duration-150 ${activeCubeDimension === dim.id
+                      ? "bg-[#2d4356] border-l-4 text-white"
                       : "text-slate-400 hover:text-white hover:bg-white/5"
-                  }`}
+                    }`}
                   style={activeCubeDimension === dim.id ? { borderLeftColor: GREEN } : {}}
                 >
                   <span style={{ color: activeCubeDimension === dim.id ? GREEN_TINT : "inherit" }}>
@@ -4995,11 +4961,11 @@ function IntelligenceBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 <span className="text-[10px] font-mono uppercase tracking-widest" style={{ color: GREEN_TINT }}>
                   {currentDim.title}
                 </span>
-                
+
                 <h3 className="font-bold text-lg mb-3 mt-1" style={{ fontFamily: "'Poppins', sans-serif" }}>
                   Cube Grouping
                 </h3>
-                
+
                 <p className="text-[13px] leading-relaxed mb-6" style={{ color: "rgba(255,255,255,0.52)", fontFamily: "'Poppins', sans-serif" }}>
                   {currentDim.description}
                 </p>
@@ -5022,13 +4988,13 @@ function IntelligenceBasePage({ setPage }: { setPage: (p: Page) => void }) {
                 <span className="block text-[9px] uppercase tracking-wider text-slate-400 mb-2 font-mono text-center">
                   Excel Pivot Table Field &amp; Table Preview
                 </span>
-                
+
                 <div className="bg-white text-slate-900 p-4 rounded-lg border border-slate-200 font-sans shadow-lg text-[10px] leading-normal">
                   <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
                     <span className="font-bold text-slate-700 font-mono">PivotTable Workspace (Saphran.xlsx)</span>
                     <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded text-[8px] font-mono font-bold">IB CUBE SYNCED</span>
                   </div>
-                  
+
                   <div className="grid grid-cols-12 gap-3">
                     {/* Table View */}
                     <div className="col-span-8 border border-slate-200 rounded overflow-hidden">
@@ -5087,7 +5053,7 @@ function IntelligenceBasePage({ setPage }: { setPage: (p: Page) => void }) {
                           </label>
                         </div>
                       </div>
-                      
+
                       <div className="border-t border-slate-200 pt-1.5 mt-2 text-[7px] text-slate-400 text-center font-mono">
                         Workbook: <span className="font-bold text-slate-600">45 KB</span>
                       </div>
@@ -5190,10 +5156,10 @@ function IntelligenceBasePage({ setPage }: { setPage: (p: Page) => void }) {
               Ready to replace slow, heavy spreadsheets, automate market forecast reporting, and query a pre-calculated data warehouse in milliseconds? Book a discovery call today to see Saphran IntelligenceBase in action.
             </p>
             <div className="flex gap-3 flex-wrap">
-              <PrimaryBtn onClick={() => setPage("contact")}>
+              <PrimaryBtn {...navProps("contact", setPage)}>
                 Book a Discovery Call <ArrowRight size={14} />
               </PrimaryBtn>
-              <OutlineBtn dark onClick={() => setPage("capabilities")}>
+              <OutlineBtn dark {...navProps("capabilities", setPage)}>
                 Explore Capabilities
               </OutlineBtn>
             </div>
@@ -5386,15 +5352,15 @@ function SaphranAIPage({ setPage }: { setPage: (p: Page) => void }) {
           <p className="text-sm font-semibold text-slate-500 uppercase tracking-widest mb-3" style={{ fontFamily: "'Poppins', sans-serif" }}>
             Want custom projections for your operational data?
           </p>
-          <button
-            onClick={() => setPage("contact")}
+          <a
+            {...navProps("contact", setPage)}
             className="inline-flex items-center gap-2 px-8 py-4 rounded-[5px] font-bold text-sm transition-all duration-150 active:scale-[0.98] cursor-pointer shadow-lg"
             style={{ background: GREEN, color: INK, fontFamily: "'Poppins', sans-serif" }}
             onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = "#4f9e68"; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = GREEN; }}
           >
             See it in your own numbers <ArrowRight size={16} />
-          </button>
+          </a>
         </div>
       </section>
 
@@ -5427,21 +5393,19 @@ function SaphranAIPage({ setPage }: { setPage: (p: Page) => void }) {
                   <div className="grid grid-cols-1 gap-2">
                     <button
                       onClick={() => setSelectedPart("manifold")}
-                      className={`px-3 py-2 rounded text-xs text-left font-mono font-bold transition-all border ${
-                        selectedPart === "manifold" 
-                          ? "bg-slate-800 border-emerald-500/30 text-white" 
+                      className={`px-3 py-2 rounded text-xs text-left font-mono font-bold transition-all border ${selectedPart === "manifold"
+                          ? "bg-slate-800 border-emerald-500/30 text-white"
                           : "border-white/5 bg-white/5 text-slate-450 hover:text-white"
-                      }`}
+                        }`}
                     >
                       Brose Exhaust Manifold B-2025
                     </button>
                     <button
                       onClick={() => setSelectedPart("sensor")}
-                      className={`px-3 py-2 rounded text-xs text-left font-mono font-bold transition-all border ${
-                        selectedPart === "sensor" 
-                          ? "bg-slate-800 border-emerald-500/30 text-white" 
+                      className={`px-3 py-2 rounded text-xs text-left font-mono font-bold transition-all border ${selectedPart === "sensor"
+                          ? "bg-slate-800 border-emerald-500/30 text-white"
                           : "border-white/5 bg-white/5 text-slate-450 hover:text-white"
-                      }`}
+                        }`}
                     >
                       Denso Powertrain Sensor X1
                     </button>
@@ -5455,21 +5419,19 @@ function SaphranAIPage({ setPage }: { setPage: (p: Page) => void }) {
                   <div className="flex gap-2">
                     <button
                       onClick={() => setVolatility("low")}
-                      className={`flex-1 px-3 py-1.5 rounded text-xs font-semibold font-mono transition-all ${
-                        volatility === "low" 
-                          ? "bg-emerald-500 text-slate-950 font-bold" 
+                      className={`flex-1 px-3 py-1.5 rounded text-xs font-semibold font-mono transition-all ${volatility === "low"
+                          ? "bg-emerald-500 text-slate-950 font-bold"
                           : "bg-white/5 text-slate-400 hover:text-white"
-                      }`}
+                        }`}
                     >
                       Low Volatility
                     </button>
                     <button
                       onClick={() => setVolatility("high")}
-                      className={`flex-1 px-3 py-1.5 rounded text-xs font-semibold font-mono transition-all ${
-                        volatility === "high" 
-                          ? "bg-rose-500 text-white font-bold" 
+                      className={`flex-1 px-3 py-1.5 rounded text-xs font-semibold font-mono transition-all ${volatility === "high"
+                          ? "bg-rose-500 text-white font-bold"
                           : "bg-white/5 text-slate-400 hover:text-white"
-                      }`}
+                        }`}
                     >
                       High Volatility
                     </button>
@@ -5491,9 +5453,8 @@ function SaphranAIPage({ setPage }: { setPage: (p: Page) => void }) {
             <div className="bg-[#1c2a38] text-white p-6 rounded-lg border border-slate-700 font-sans shadow-lg text-[11px] leading-relaxed">
               <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-700">
                 <span className="font-semibold text-slate-200 font-mono">Monthly Forecast - Confidence Grid</span>
-                <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${
-                  volatility === "low" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                }`}>
+                <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${volatility === "low" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                  }`}>
                   {volatility === "low" ? "HIGH CONFIDENCE" : "HIGH VOLATILITY RISK"}
                 </span>
               </div>
@@ -5590,7 +5551,7 @@ function SaphranAIPage({ setPage }: { setPage: (p: Page) => void }) {
               {/* Column 2: Agents Stack */}
               <div className="lg:col-span-6 space-y-3">
                 <span className="block text-[9px] uppercase text-slate-450 font-bold font-mono tracking-wider mb-1">Active Agent Stack</span>
-                
+
                 <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded hover:bg-emerald-500/15 transition-all">
                   <div className="flex justify-between text-xs font-bold text-emerald-400 font-mono">
                     <span>Volume Agents</span>
@@ -5721,10 +5682,10 @@ function SaphranAIPage({ setPage }: { setPage: (p: Page) => void }) {
               Ready to reduce deviations, identify OEM volatility risk in real time, and protect gross margin performance? Book a discovery call today to see SaphranAI in action.
             </p>
             <div className="flex gap-3 flex-wrap">
-              <PrimaryBtn onClick={() => setPage("contact")}>
+              <PrimaryBtn {...navProps("contact", setPage)}>
                 Book a Discovery Call <ArrowRight size={14} />
               </PrimaryBtn>
-              <OutlineBtn dark onClick={() => setPage("capabilities")}>
+              <OutlineBtn dark {...navProps("capabilities", setPage)}>
                 See All Platforms
               </OutlineBtn>
             </div>
@@ -5751,7 +5712,7 @@ function ScenarioProPage({ setPage }: { setPage: (p: Page) => void }) {
   const getVolumeChartData = () => {
     const baseVolume = [25000, 25200, 25400, 24800, 23000, 23000, 23000, 23000, 23200, 24500, 25600, 25600];
     const baseRevenue = [320, 318, 332, 345, 305, 308, 324, 312, 318, 326, 335, 320];
-    
+
     const factor = 1 + volPercent / 100;
     const simulatedVolume = baseVolume.map(v => Math.round(v * factor));
     const simulatedRevenue = baseRevenue.map(r => Math.round(r * factor));
@@ -5768,9 +5729,9 @@ function ScenarioProPage({ setPage }: { setPage: (p: Page) => void }) {
   const getExchangeChartData = () => {
     const baseRate = [150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150];
     const baseRevenue = [320, 318, 332, 345, 305, 308, 324, 312, 318, 326, 335, 320];
-    
+
     // Revenue conversion impact
-    const factor = 150 / jpyRate; 
+    const factor = 150 / jpyRate;
     const simulatedRevenue = baseRevenue.map(r => Math.round(r * factor));
 
     return {
@@ -5793,12 +5754,12 @@ function ScenarioProPage({ setPage }: { setPage: (p: Page) => void }) {
           style={{ right: "-8%", top: "50%", transform: "translateY(-50%)", opacity: 0.055 }}>
           <SwirlMark size={480} color={GREEN} className="animate-spin" style={{ animationDuration: "32s" }} />
         </div>
-        
+
         <div className="max-w-[1280px] mx-auto px-6 lg:px-8 relative">
           <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 items-center">
             <div>
 
-              
+
               <h1 className="font-semibold leading-[1.1] mb-6"
                 style={{
                   fontFamily: "'Poppins', sans-serif",
@@ -5808,12 +5769,12 @@ function ScenarioProPage({ setPage }: { setPage: (p: Page) => void }) {
                 }}>
                 ScenarioPro™
               </h1>
-              
+
               <p className="text-lg font-semibold leading-snug mb-5"
                 style={{ color: INK, fontFamily: "'Poppins', sans-serif" }}>
                 Quickly model various scenarios between linked factors in real time.
               </p>
-              
+
               <p className="text-[15px] leading-relaxed mb-8 text-slate-650"
                 style={{ color: SLATE, fontFamily: "'Poppins', sans-serif" }}>
                 ScenarioPro enables manufacturers to intuitively understand and react to the impact of dynamic market and pricing changes on their business. Run exogenous (market volumes, exchange rates) and endogenous (win rates, long-term agreements) scenario analyses instantly, replacing time-consuming workbook builds with clean visual simulations.
@@ -5828,7 +5789,7 @@ function ScenarioProPage({ setPage }: { setPage: (p: Page) => void }) {
                   – Executive Director of Strategy, Tier 1 Automotive Supplier
                 </span>
               </div>
-              
+
               <div className="flex gap-3 flex-wrap">
                 <OutlineBtn onClick={scrollToSimulator}>
                   Explore Scenario Sandbox
@@ -5929,21 +5890,19 @@ function ScenarioProPage({ setPage }: { setPage: (p: Page) => void }) {
                   <div className="flex flex-col gap-2">
                     <button
                       onClick={() => setSimType("volume")}
-                      className={`px-3 py-2 rounded text-xs text-left font-mono font-bold transition-all border ${
-                        simType === "volume" 
-                          ? "bg-slate-800 border-emerald-500/30 text-white" 
+                      className={`px-3 py-2 rounded text-xs text-left font-mono font-bold transition-all border ${simType === "volume"
+                          ? "bg-slate-800 border-emerald-500/30 text-white"
                           : "border-white/5 bg-white/5 text-slate-450 hover:text-white"
-                      }`}
+                        }`}
                     >
                       1. Program Volume vs. Product Revenue
                     </button>
                     <button
                       onClick={() => setSimType("exchange")}
-                      className={`px-3 py-2 rounded text-xs text-left font-mono font-bold transition-all border ${
-                        simType === "exchange" 
-                          ? "bg-slate-800 border-emerald-500/30 text-white" 
+                      className={`px-3 py-2 rounded text-xs text-left font-mono font-bold transition-all border ${simType === "exchange"
+                          ? "bg-slate-800 border-emerald-500/30 text-white"
                           : "border-white/5 bg-white/5 text-slate-450 hover:text-white"
-                      }`}
+                        }`}
                     >
                       2. Exchange Rate shifts vs. Revenue
                     </button>
@@ -6020,12 +5979,12 @@ function ScenarioProPage({ setPage }: { setPage: (p: Page) => void }) {
                       <div key={idx} className="flex-1 flex flex-col items-center gap-1 justify-end h-full">
                         <div className="w-full flex gap-[2px] items-end h-full">
                           {/* Base Bar (grey/rose) */}
-                          <div className="w-1/2 bg-slate-600 rounded-t-[2px] transition-all duration-300" 
-                            style={{ height: `${baseHeightPercent}%` }} 
+                          <div className="w-1/2 bg-slate-600 rounded-t-[2px] transition-all duration-300"
+                            style={{ height: `${baseHeightPercent}%` }}
                             title={`Base: $${baseVal}M`} />
                           {/* Simulated Bar (green/emerald) */}
                           <div className={`w-1/2 rounded-t-[2px] transition-all duration-300 ${val >= baseVal ? "bg-emerald-500" : "bg-rose-500"}`}
-                            style={{ height: `${heightPercent}%` }} 
+                            style={{ height: `${heightPercent}%` }}
                             title={`Simulated: $${val}M`} />
                         </div>
                       </div>
@@ -6163,10 +6122,10 @@ function ScenarioProPage({ setPage }: { setPage: (p: Page) => void }) {
               Ready to replace heavy single-point forecasts with rapid visual simulation? Book a discovery call today to see Saphran ScenarioPro in action.
             </p>
             <div className="flex gap-3 flex-wrap">
-              <PrimaryBtn onClick={() => setPage("contact")}>
+              <PrimaryBtn {...navProps("contact", setPage)}>
                 Book a Discovery Call <ArrowRight size={14} />
               </PrimaryBtn>
-              <OutlineBtn dark onClick={() => setPage("capabilities")}>
+              <OutlineBtn dark {...navProps("capabilities", setPage)}>
                 See All Platforms
               </OutlineBtn>
             </div>
@@ -6187,12 +6146,12 @@ function PrivacyPolicyPage({ setPage }: { setPage: (p: Page) => void }) {
   return (
     <section className="pt-32 pb-24 bg-white min-h-screen text-slate-800">
       <div className="max-w-[800px] mx-auto px-6 font-sans">
-        <button
-          onClick={() => setPage("home")}
+        <a
+          {...navProps("home", setPage)}
           className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700 transition-colors mb-8 font-semibold uppercase tracking-wider"
         >
           <ArrowLeft size={12} /> Back to Home
-        </button>
+        </a>
 
         <h1 className="font-bold text-4xl mb-4 text-slate-900" style={{ fontFamily: "'Poppins', sans-serif" }}>Privacy Policy</h1>
         <p className="text-xs text-slate-400 font-mono mb-8">Last Updated: November 2024</p>
@@ -6273,12 +6232,12 @@ function TermsOfUsePage({ setPage }: { setPage: (p: Page) => void }) {
   return (
     <section className="pt-32 pb-24 bg-white min-h-screen text-slate-800">
       <div className="max-w-[800px] mx-auto px-6 font-sans">
-        <button
-          onClick={() => setPage("home")}
+        <a
+          {...navProps("home", setPage)}
           className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700 transition-colors mb-8 font-semibold uppercase tracking-wider"
         >
           <ArrowLeft size={12} /> Back to Home
-        </button>
+        </a>
 
         <h1 className="font-bold text-4xl mb-4 text-slate-900" style={{ fontFamily: "'Poppins', sans-serif" }}>Terms of Use</h1>
         <p className="text-xs text-slate-400 font-mono mb-8">Effective Date: November 2024</p>
@@ -6384,7 +6343,7 @@ function AboutPage({ setPage }: { setPage: (p: Page) => void }) {
   return (
     <section className="pt-32 pb-24 bg-white min-h-screen text-slate-800 relative overflow-hidden">
       {/* Background Watermark */}
-      <div 
+      <div
         className="absolute top-1/4 right-0 pointer-events-none opacity-[0.03] select-none"
         style={{ width: 600, height: 600 }}
       >
@@ -6392,12 +6351,12 @@ function AboutPage({ setPage }: { setPage: (p: Page) => void }) {
       </div>
 
       <div className="max-w-[1100px] mx-auto px-6 relative z-10">
-        <button
-          onClick={() => setPage("home")}
+        <a
+          {...navProps("home", setPage)}
           className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700 transition-colors mb-8 font-semibold uppercase tracking-wider cursor-pointer"
         >
           <ArrowLeft size={12} /> Back to Home
-        </button>
+        </a>
 
         <div className="max-w-3xl mb-16">
           <Eyebrow>OUR STORY</Eyebrow>
@@ -6425,14 +6384,14 @@ function AboutPage({ setPage }: { setPage: (p: Page) => void }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {leadership.map((member, i) => (
-              <div 
-                key={i} 
+              <div
+                key={i}
                 className="bg-white rounded-xl overflow-hidden border border-slate-200/80 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between"
               >
                 <div>
                   <div className="w-full aspect-square bg-slate-100 overflow-hidden relative">
-                    <img 
-                      src={member.img} 
+                    <img
+                      src={member.img}
                       alt={member.name}
                       className="w-full h-full object-cover object-top transition-transform duration-500 hover:brightness-105"
                       style={member.imgStyle}
@@ -6506,7 +6465,7 @@ function CaseStudiesPage({ setPage }: { setPage: (p: Page) => void }) {
             </p>
 
             <div className="flex gap-4 items-center flex-wrap">
-              <PrimaryBtn onClick={() => setPage("contact")}>
+              <PrimaryBtn {...navProps("contact", setPage)}>
                 Book a Discovery Call <ArrowRight size={14} />
               </PrimaryBtn>
               <OutlineBtn onClick={() => {
@@ -6608,7 +6567,7 @@ function CaseStudiesPage({ setPage }: { setPage: (p: Page) => void }) {
                 Cumulative estimated operational and margin improvements enabled through Saphran active forecasting across representative enterprise deployments.
               </p>
             </div>
-            <PrimaryBtn onClick={() => setPage("contact")}>
+            <PrimaryBtn {...navProps("contact", setPage)}>
               Evaluate Your ROI <ArrowRight size={14} />
             </PrimaryBtn>
           </div>
@@ -6799,10 +6758,10 @@ function CaseStudiesPage({ setPage }: { setPage: (p: Page) => void }) {
             Book a 30-minute discovery call to evaluate your specific use case. We'll show how Saphran connects to your existing ERP or PLM systems and calculate the projected ROI for your operation.
           </p>
           <div className="flex gap-4 justify-center flex-wrap">
-            <PrimaryBtn onClick={() => setPage("contact")}>
+            <PrimaryBtn {...navProps("contact", setPage)}>
               Book a Discovery Call <ArrowRight size={14} />
             </PrimaryBtn>
-            <OutlineBtn dark onClick={() => setPage("capabilities")}>
+            <OutlineBtn dark {...navProps("capabilities", setPage)}>
               Explore Platform Modules
             </OutlineBtn>
           </div>
@@ -6814,68 +6773,93 @@ function CaseStudiesPage({ setPage }: { setPage: (p: Page) => void }) {
 
 // ─── App root ─────────────────────────────────────────────────────────────────
 
-export default function App() {
-  const [blogSlug, setBlogSlug] = useState<string>(() => {
-    const rawHash = window.location.hash.replace("#", "");
-    if (rawHash.startsWith("blog/")) {
-      return rawHash.replace("blog/", "");
+export default function App({
+  initialPath,
+  initialBlogData,
+}: {
+  initialPath?: string;
+  initialBlogData?: InitialBlogData;
+} = {}) {
+  const initialRoute = (() => {
+    if (initialPath !== undefined) {
+      return parseRoute(initialPath, "");
     }
-    return "why-your-eto-margin-is-always-wrong-by-sop";
-  });
+    if (typeof window !== "undefined") {
+      return parseRoute(window.location.pathname, "");
+    }
+    return { page: "home" as Page, isLegacyHash: false };
+  })();
 
-  const [page, setPageInternal] = useState<Page>(() => {
-    const rawHash = window.location.hash.replace("#", "");
-    if (rawHash.startsWith("blog/")) {
-      return "blog-post";
-    }
-    const validPages: Page[] = [
-      "home", "capabilities", "contact", "startup", 
-      "quotebase", "partbase", 
-      "intelligencebase", "saphranai", "scenariopro",
-      "privacypolicy", "termsofuse", "about", "casestudies",
-      "blog", "blog-post"
-    ];
-    return validPages.includes(rawHash as Page) ? (rawHash as Page) : "home";
-  });
+  const [blogSlug, setBlogSlug] = useState<string>(
+    initialRoute.slug || initialBlogData?.slug || "why-your-eto-margin-is-always-wrong-by-sop"
+  );
+  const [page, setPageInternal] = useState<Page>(initialRoute.page);
+  const [activePost, setActivePost] = useState<WPPost | null>(initialBlogData?.post ?? null);
 
   const setPage = (newPage: Page, slug?: string) => {
+    const targetHref = getPageHref(newPage, slug);
+    if (typeof window !== "undefined" && window.location.pathname !== targetHref) {
+      window.history.pushState(null, "", targetHref);
+    }
     if (newPage === "blog-post" && slug) {
       setBlogSlug(slug);
-      window.location.hash = `blog/${slug}`;
-    } else {
-      window.location.hash = newPage;
+      const matched =
+        initialBlogData?.post?.slug === slug
+          ? initialBlogData.post
+          : initialBlogData?.posts?.find((p) => p.slug === slug) ?? null;
+      setActivePost(matched);
     }
     setPageInternal(newPage);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0 });
+    }
   };
 
   useEffect(() => {
-    const handleHashChange = () => {
-      const rawHash = window.location.hash.replace("#", "");
-      if (rawHash.startsWith("blog/")) {
-        const slug = rawHash.replace("blog/", "");
-        if (slug) {
-          setBlogSlug(slug);
-          setPageInternal("blog-post");
-          return;
-        }
+    // Normalize legacy hash URLs (e.g. /#partbase -> /partbase/) after hydration
+    const current = parseRoute(window.location.pathname, window.location.hash);
+    if (current.isLegacyHash) {
+      window.history.replaceState(null, "", getPageHref(current.page, current.slug));
+      if (current.slug) setBlogSlug(current.slug);
+      setPageInternal(current.page);
+    }
+
+    const syncFromLocation = () => {
+      const next = parseRoute(window.location.pathname, window.location.hash);
+      if (next.slug) {
+        setBlogSlug(next.slug);
       }
-      const validPages: Page[] = [
-        "home", "capabilities", "contact", "startup", 
-        "quotebase", "partbase", 
-        "intelligencebase", "saphranai", "scenariopro",
-        "privacypolicy", "termsofuse", "about", "casestudies",
-        "blog", "blog-post"
-      ];
-      if (validPages.includes(rawHash as Page)) {
-        setPageInternal(rawHash as Page);
-      } else {
-        setPageInternal("home");
-      }
+      setPageInternal(next.page);
     };
 
-    window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
+    window.addEventListener("popstate", syncFromLocation);
+    window.addEventListener("hashchange", syncFromLocation);
+    return () => {
+      window.removeEventListener("popstate", syncFromLocation);
+      window.removeEventListener("hashchange", syncFromLocation);
+    };
   }, []);
+
+  useEffect(() => {
+    const activeBlogPost =
+      page === "blog-post" && activePost?.slug === blogSlug ? activePost : null;
+    const meta = getRouteMeta(page, activeBlogPost, blogSlug);
+    document.title = meta.title;
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) descEl.setAttribute("content", meta.description);
+    const canonEl = document.querySelector('link[rel="canonical"]');
+    if (canonEl) canonEl.setAttribute("href", meta.url);
+
+    const structuredData = getStructuredData(page, activeBlogPost, blogSlug);
+    let ldEl = document.getElementById("saphran-structured-data") as HTMLScriptElement | null;
+    if (!ldEl) {
+      ldEl = document.createElement("script");
+      ldEl.id = "saphran-structured-data";
+      ldEl.type = "application/ld+json";
+      document.head.appendChild(ldEl);
+    }
+    ldEl.textContent = JSON.stringify(structuredData);
+  }, [page, blogSlug, activePost]);
 
   return (
     <div
@@ -6886,29 +6870,38 @@ export default function App() {
         color: GRAPHITE,
       }}
     >
-      <Header page={page} setPage={setPage} />
-      {page === "home"         && <HomePage setPage={setPage} />}
+      <Header page={page} blogSlug={blogSlug} setPage={setPage} />
+      {page === "home" && <HomePage setPage={setPage} />}
       {page === "capabilities" && <CapabilitiesPage setPage={setPage} />}
-      {page === "contact"      && <ContactPage setPage={setPage} />}
-      {page === "startup"      && <StartupPage setPage={setPage} />}
-      {page === "quotebase"    && <QuoteBasePage setPage={setPage} />}
-      {page === "partbase"     && <PartBasePage setPage={setPage} />}
+      {page === "contact" && <ContactPage setPage={setPage} />}
+      {page === "startup" && <StartupPage setPage={setPage} />}
+      {page === "quotebase" && <QuoteBasePage setPage={setPage} />}
+      {page === "partbase" && <PartBasePage setPage={setPage} />}
       {page === "intelligencebase" && <IntelligenceBasePage setPage={setPage} />}
-      {page === "saphranai"    && <SaphranAIPage setPage={setPage} />}
-      {page === "scenariopro"  && <ScenarioProPage setPage={setPage} />}
+      {page === "saphranai" && <SaphranAIPage setPage={setPage} />}
+      {page === "scenariopro" && <ScenarioProPage setPage={setPage} />}
       {page === "privacypolicy" && <PrivacyPolicyPage setPage={setPage} />}
-      {page === "termsofuse"    && <TermsOfUsePage setPage={setPage} />}
-      {page === "about"         && <AboutPage setPage={setPage} />}
-      {page === "casestudies"   && <CaseStudiesPage setPage={setPage} />}
-      {page === "blog"          && (
+      {page === "termsofuse" && <TermsOfUsePage setPage={setPage} />}
+      {page === "about" && <AboutPage setPage={setPage} />}
+      {page === "casestudies" && <CaseStudiesPage setPage={setPage} />}
+      {page === "blog" && (
         <BlogList
+          initialPosts={initialBlogData?.posts}
+          initialFeaturedPost={initialBlogData?.featuredPost}
           onSelectPost={(slug) => setPage("blog-post", slug)}
         />
       )}
-      {page === "blog-post"     && (
+      {page === "blog-post" && (
         <BlogPostTemplate
           slug={blogSlug}
+          initialPost={
+            initialBlogData?.post?.slug === blogSlug
+              ? initialBlogData.post
+              : initialBlogData?.posts?.find((p) => p.slug === blogSlug) ?? null
+          }
+          onPostLoaded={(p) => setActivePost(p)}
           onBack={() => setPage("blog")}
+          onNavigate={(target) => setPage(target)}
         />
       )}
       {page !== "contact" && page !== "startup" && <Footer setPage={setPage} />}
